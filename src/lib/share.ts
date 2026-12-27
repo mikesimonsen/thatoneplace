@@ -9,7 +9,7 @@ export function buildShareMessage(url: string): string {
     '• iPhone: open the link in Safari, tap the Share button, then "Add to Home Screen".',
     '• Android: open the link in Chrome, tap the ⋮ menu, then "Install app".',
     '',
-    'Then open it from your home screen. Tap ⚙︎ now and then to back up your data.',
+    'Then open it from your home screen.',
   ].join('\n')
 }
 
