@@ -1,35 +1,58 @@
 <script lang="ts">
   import List from './lib/List.svelte'
+  import MapView from './lib/MapView.svelte'
   import CheckIn from './lib/CheckIn.svelte'
   import Detail from './lib/Detail.svelte'
-  import { requestPersistence } from './lib/db'
+  import { db, requestPersistence } from './lib/db'
 
-  let view = $state<{ name: 'list' } | { name: 'checkin' } | { name: 'detail'; id: string }>({ name: 'list' })
+  type Tab = 'list' | 'map'
+  let tab = $state<Tab>('list')
+  let view = $state<{ name: 'tabs' } | { name: 'checkin' } | { name: 'detail'; id: string }>({ name: 'tabs' })
   const standalone = (navigator as unknown as { standalone?: boolean }).standalone === true
     || matchMedia('(display-mode: standalone)').matches
   const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent)
 
   $effect(() => { requestPersistence() })
+
+  async function openPlace(placeId: string) {
+    const vs = await db.visits.where('placeId').equals(placeId).sortBy('visitedAt')
+    const latest = vs[vs.length - 1]
+    if (latest) view = { name: 'detail', id: latest.id }
+  }
 </script>
 
 <main>
-  {#if view.name === 'list'}
-    <header><h1>thatoneplace</h1></header>
-    {#if isIos && !standalone}
-      <p class="banner">Using this in Safari? Add it to your Home Screen (Share → Add to Home Screen) and record check-ins only in that app — it keeps its own separate storage.</p>
+  {#if view.name === 'tabs'}
+    <header>
+      <h1>thatoneplace</h1>
+      <nav>
+        <button class:on={tab === 'list'} onclick={() => (tab = 'list')}>List</button>
+        <button class:on={tab === 'map'} onclick={() => (tab = 'map')}>Map</button>
+      </nav>
+    </header>
+    {#if tab === 'list'}
+      {#if isIos && !standalone}
+        <p class="banner">Using this in Safari? Add it to your Home Screen (Share → Add to Home Screen) and record check-ins only in that app — it keeps its own separate storage.</p>
+      {/if}
+      <List onopen={(id) => (view = { name: 'detail', id })} />
+    {:else}
+      <MapView onopenplace={openPlace} />
     {/if}
-    <List onopen={(id) => (view = { name: 'detail', id })} />
-    <button class="fab" onclick={() => (view = { name: 'checkin' })}>＋ Check in</button>
+    {#if tab === 'list'}<button class="fab" onclick={() => (view = { name: 'checkin' })}>＋ Check in</button>{/if}
   {:else if view.name === 'checkin'}
-    <CheckIn ondone={() => (view = { name: 'list' })} oncancel={() => (view = { name: 'list' })} />
+    <CheckIn ondone={() => (view = { name: 'tabs' })} oncancel={() => (view = { name: 'tabs' })} />
   {:else}
-    <Detail id={view.id} onclose={() => (view = { name: 'list' })} />
+    <Detail id={view.id} onclose={() => (view = { name: 'tabs' })} />
   {/if}
 </main>
 
 <style>
   main { padding-top: env(safe-area-inset-top); padding-bottom: 6rem; max-width: 640px; margin: 0 auto; }
-  header { padding: 0.8rem 1rem 0.4rem; } h1 { margin: 0; font-size: 1.3rem; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 0.7rem 1rem 0.4rem; height: 2.1rem; }
+  h1 { margin: 0; font-size: 1.2rem; }
+  nav { display: flex; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 8px; overflow: hidden; }
+  nav button { font: inherit; font-size: 0.9rem; padding: 0.3rem 0.9rem; border: none; background: transparent; color: inherit; }
+  nav button.on { background: #f59e0b; color: #1f2937; font-weight: 700; }
   .banner { margin: 0.5rem 1rem; padding: 0.6rem 0.8rem; font-size: 0.85rem; border-radius: 8px; background: #f59e0b22; }
   .fab { position: fixed; bottom: calc(1rem + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
     padding: 0.9rem 1.6rem; border: none; border-radius: 999px; background: #f59e0b; color: #1f2937; font: inherit; font-weight: 700; box-shadow: 0 4px 14px #0004; }
