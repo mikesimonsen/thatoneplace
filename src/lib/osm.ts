@@ -9,7 +9,9 @@ export function categoryFromTags(t: Tags): Category {
   if (amenity === 'bar' || amenity === 'pub' || amenity === 'nightclub' || amenity === 'biergarten') return 'bar_club'
   if (tourism === 'hotel' || tourism === 'hostel' || tourism === 'motel' || tourism === 'guest_house' || tourism === 'apartment') return 'hotel'
   if (tourism === 'museum' || tourism === 'gallery') return 'museum'
-  if (tourism === 'attraction' || tourism === 'viewpoint' || t.historic || t.leisure === 'park') return 'attraction'
+  if (t.leisure === 'park' || t.leisure === 'garden' || t.leisure === 'nature_reserve' || t.leisure === 'beach_resort'
+    || t.natural === 'beach' || t.natural === 'peak' || t.highway === 'trailhead' || tourism === 'viewpoint') return 'outdoors'
+  if (tourism === 'attraction' || t.historic) return 'attraction'
   if (shop) return 'shop'
   return 'other'
 }
@@ -78,7 +80,9 @@ export async function searchNearby(lat: number, lng: number, radiusM = 150): Pro
     nwr(around:${radiusM},${lat},${lng})["name"]["amenity"~"^(restaurant|fast_food|cafe|bar|pub|nightclub|ice_cream|biergarten|food_court)$"];
     nwr(around:${radiusM},${lat},${lng})["name"]["tourism"~"^(hotel|hostel|motel|guest_house|apartment|museum|gallery|attraction|viewpoint)$"];
     nwr(around:${radiusM},${lat},${lng})["name"]["shop"];
-    nwr(around:${radiusM},${lat},${lng})["name"]["leisure"="park"];
+    nwr(around:${radiusM},${lat},${lng})["name"]["leisure"~"^(park|garden|nature_reserve|beach_resort)$"];
+    nwr(around:${radiusM},${lat},${lng})["name"]["natural"~"^(beach|peak)$"];
+    nwr(around:${radiusM},${lat},${lng})["name"]["highway"="trailhead"];
   );out center 60;`
   const res = await fetch(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(q) })
   if (!res.ok) throw new Error(`Place search failed (${res.status})`)

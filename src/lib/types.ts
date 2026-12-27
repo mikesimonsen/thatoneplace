@@ -1,9 +1,9 @@
-export const CATEGORIES = ['restaurant', 'cafe', 'bar_club', 'hotel', 'museum', 'attraction', 'shop', 'other'] as const
+export const CATEGORIES = ['restaurant', 'cafe', 'bar_club', 'hotel', 'museum', 'outdoors', 'attraction', 'shop', 'other'] as const
 export type Category = (typeof CATEGORIES)[number]
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   restaurant: 'Restaurant', cafe: 'Café', bar_club: 'Bar / Club', hotel: 'Hotel',
-  museum: 'Museum', attraction: 'Attraction', shop: 'Shop', other: 'Other',
+  museum: 'Museum', outdoors: 'Outdoors', attraction: 'Sight / Landmark', shop: 'Shop', other: 'Other',
 }
 
 export interface Place {
