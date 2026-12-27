@@ -7,6 +7,7 @@
   maplibregl.setWorkerUrl(workerUrl)
   import { liveQuery } from 'dexie'
   import { db } from './db'
+  import Photo from './Photo.svelte'
   import { buildPins, yearRange, CATEGORY_COLORS, type MapFilter } from './mapdata'
   import { CATEGORIES, CATEGORY_LABELS, type Category, type Place, type Visit } from './types'
 
@@ -20,7 +21,7 @@
   let selected = $state<Set<Category>>(new Set())
   let fromYear = $state<number | undefined>()
   let toYear = $state<number | undefined>()
-  let card = $state<{ placeId: string; name: string; category: Category; count: number; dates: string[] } | null>(null)
+  let card = $state<{ placeId: string; name: string; category: Category; count: number; dates: string[]; thumb?: Blob } | null>(null)
   let fitted = false
 
   const years = $derived.by(() => {
@@ -31,6 +32,14 @@
   const pins = $derived(buildPins(places, visits, filter))
 
   const fmt = (iso: string) => new Date(iso.slice(0, 16)).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+
+  /** Show the most recent photo from any visit to this place. */
+  async function loadThumb(placeId: string) {
+    const vs = (await db.visits.where('placeId').equals(placeId).toArray())
+      .filter((v) => v.photoIds.length).sort((a, b) => b.visitedAt.localeCompare(a.visitedAt))
+    const photo = vs.length ? await db.photos.get(vs[0].photoIds[0]) : undefined
+    if (card?.placeId === placeId && photo) card.thumb = photo.thumb ?? photo.blob
+  }
 
   function toggle(c: Category) {
     const next = new Set(selected)
@@ -79,6 +88,7 @@
       m.on('click', 'pin', (e) => {
         const p = e.features![0].properties
         card = { placeId: p.placeId, name: p.name, category: p.category, count: Number(p.count), dates: JSON.parse(p.dates) }
+        loadThumb(p.placeId)
       })
       m.on('click', (e) => {
         if (!m.queryRenderedFeatures(e.point, { layers: ['pin', 'clusters'] }).length) card = null
@@ -125,9 +135,14 @@
 {#if card}
   <div class="card">
     <button class="close" onclick={() => (card = null)} aria-label="Close">✕</button>
-    <b>{card.name}</b>
-    <span class="meta">{CATEGORY_LABELS[card.category]} · {card.count} visit{card.count > 1 ? 's' : ''}</span>
-    <ul>{#each card.dates.slice(0, 5) as d}<li>{fmt(d)}</li>{/each}{#if card.count > 5}<li>…and {card.count - 5} more</li>{/if}</ul>
+    <div class="top">
+      <div class="info">
+        <b>{card.name}</b>
+        <span class="meta">{CATEGORY_LABELS[card.category]} · {card.count} visit{card.count > 1 ? 's' : ''}</span>
+        <ul>{#each card.dates.slice(0, 5) as d}<li>{fmt(d)}</li>{/each}{#if card.count > 5}<li>…and {card.count - 5} more</li>{/if}</ul>
+      </div>
+      {#if card.thumb}<div class="thumb"><Photo blob={card.thumb} /></div>{/if}
+    </div>
     <button class="open" onclick={() => onopenplace(card!.placeId)}>See visits</button>
   </div>
 {/if}
@@ -146,6 +161,9 @@
   .map { flex: 1; min-height: 0; }
   .card { position: fixed; left: 0.8rem; right: 0.8rem; bottom: calc(0.8rem + env(safe-area-inset-bottom)); max-width: 420px; margin: 0 auto; z-index: 5;
     background: Canvas; color: CanvasText; padding: 0.8rem 1rem; border-radius: 12px; box-shadow: 0 6px 24px #0006; display: grid; gap: 2px; }
+  .top { display: flex; gap: 0.8rem; align-items: flex-start; }
+  .info { flex: 1; min-width: 0; display: grid; gap: 2px; padding-right: 1.2rem; }
+  .thumb { flex: none; width: 76px; height: 76px; border-radius: 8px; overflow: hidden; margin-top: 1.2rem; }
   .meta { font-size: 0.85rem; opacity: 0.65; }
   ul { margin: 0.3rem 0; padding-left: 1.1rem; font-size: 0.9rem; }
   .close { position: absolute; top: 6px; right: 8px; border: none; background: none; color: inherit; font-size: 1rem; }
