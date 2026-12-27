@@ -54,7 +54,7 @@ This zip is a complete, portable copy of your place history.
 
 ## data.json
 - Place: id, name, lat, lng, address?, neighborhood?, city?, country?, category, externalIds{osm?,fsq?}, createdAt
-- Visit: id, placeId, visitedAt (ISO 8601 with UTC offset), note?, companions[], photoIds[], rating?, source, createdAt
+- Visit: id, placeId, visitedAt (ISO 8601 with UTC offset), note?, companions[], photoIds[], rating?, source, importBatch?, createdAt
 - Photo: id, visitId, file, width, height, takenAt?
 - category is one of: restaurant, cafe, bar_club, hotel, museum, outdoors, attraction, shop, other
 `

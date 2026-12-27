@@ -28,7 +28,8 @@ export interface Visit {
   companions: string[]
   photoIds: string[]
   rating?: number
-  source: 'app' | 'swarm-import'
+  source: 'app' | 'swarm-import' | 'csv-import'
+  importBatch?: string // set on imported visits so a whole import can be undone
   createdAt: string
 }
 

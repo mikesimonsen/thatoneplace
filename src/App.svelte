@@ -4,11 +4,12 @@
   import CheckIn from './lib/CheckIn.svelte'
   import Detail from './lib/Detail.svelte'
   import Data from './lib/Data.svelte'
+  import ImportCsv from './lib/ImportCsv.svelte'
   import { db, requestPersistence } from './lib/db'
 
   type Tab = 'list' | 'map'
   let tab = $state<Tab>('list')
-  let view = $state<{ name: 'tabs' } | { name: 'checkin' } | { name: 'detail'; id: string } | { name: 'data' }>({ name: 'tabs' })
+  let view = $state<{ name: 'tabs' } | { name: 'checkin' } | { name: 'detail'; id: string } | { name: 'data' } | { name: 'csv' }>({ name: 'tabs' })
   const standalone = (navigator as unknown as { standalone?: boolean }).standalone === true
     || matchMedia('(display-mode: standalone)').matches
   const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent)
@@ -44,7 +45,9 @@
   {:else if view.name === 'checkin'}
     <CheckIn ondone={() => (view = { name: 'tabs' })} oncancel={() => (view = { name: 'tabs' })} />
   {:else if view.name === 'data'}
-    <Data onclose={() => (view = { name: 'tabs' })} />
+    <Data onclose={() => (view = { name: 'tabs' })} onimportcsv={() => (view = { name: 'csv' })} />
+  {:else if view.name === 'csv'}
+    <ImportCsv onclose={() => (view = { name: 'data' })} />
   {:else}
     <Detail id={view.id} onclose={() => (view = { name: 'tabs' })} />
   {/if}

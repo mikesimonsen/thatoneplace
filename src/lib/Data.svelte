@@ -1,9 +1,11 @@
 <script lang="ts">
   import { liveQuery } from 'dexie'
   import { db } from './db'
+  import { listBatches, deleteBatch, type BatchInfo } from './batches'
   import { buildExport, deliver, exportFilename, getLastExport, importFile, markExported, ImportError } from './backup'
 
-  let { onclose }: { onclose: () => void } = $props()
+  let { onclose, onimportcsv }: { onclose: () => void; onimportcsv: () => void } = $props()
+  let batches = $state<BatchInfo[]>([])
   let counts = $state({ places: 0, visits: 0, photos: 0 })
   let usage = $state<string>('')
   let persisted = $state<boolean | null>(null)
@@ -13,8 +15,8 @@
   let error = $state('')
 
   $effect(() => {
-    const sub = liveQuery(async () => ({ places: await db.places.count(), visits: await db.visits.count(), photos: await db.photos.count() }))
-      .subscribe((c) => (counts = c))
+    const sub = liveQuery(async () => ({ places: await db.places.count(), visits: await db.visits.count(), photos: await db.photos.count(), batches: await listBatches() }))
+      .subscribe((c) => { counts = c; batches = c.batches })
     navigator.storage?.estimate?.().then((e) => { if (e.usage != null) usage = `${(e.usage / 1048576).toFixed(1)} MB` })
     navigator.storage?.persisted?.().then((p) => (persisted = p))
     return () => sub.unsubscribe()
@@ -32,6 +34,15 @@
     } catch (e) {
       if ((e as DOMException).name !== 'AbortError') error = (e as Error).message
     } finally { busy = false }
+  }
+
+  const fmtDay = (iso: string) => new Date(iso.slice(0, 16)).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+  const batchWhen = (id: string) => new Date(id.replace(/^csv-/, '')).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+  async function removeBatch(b: BatchInfo) {
+    if (!confirm(`Delete all ${b.count} check-ins from this import? Check-ins you added yourself are not affected. This cannot be undone.`)) return
+    const n = await deleteBatch(b.id)
+    message = `Deleted ${n} imported check-ins.`; error = ''
   }
 
   async function doImport(e: Event) {
@@ -65,6 +76,22 @@
   <p class="meta">Choose a thatoneplace export (.zip). Check-ins already in the app are skipped, so it's safe to import twice.</p>
   <label class="file">Import a backup<input type="file" accept=".zip,application/zip" disabled={busy} onchange={doImport} /></label>
 
+  <h3>Import from CSV</h3>
+  <p class="meta">Bring in a list of places and dates (for example, from another app). Each import is a batch you can delete later.</p>
+  <button class="wide" onclick={onimportcsv}>Import a CSV…</button>
+
+  {#if batches.length}
+    <h3>Imports</h3>
+    <ul class="batches">
+      {#each batches as b (b.id)}
+        <li>
+          <div><b>{b.count}</b> check-ins · imported {batchWhen(b.id)}<br /><span class="meta">Dates {fmtDay(b.first)} – {fmtDay(b.last)}</span></div>
+          <button class="del" onclick={() => removeBatch(b)}>Delete batch</button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
   {#if message}<p class="ok">{message}</p>{/if}
   {#if error}<p class="err">{error}</p>{/if}
 </div>
@@ -80,5 +107,9 @@
   .primary:disabled { opacity: 0.5; }
   .file { display: block; text-align: center; position: relative; cursor: pointer; }
   .file input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+  .wide { width: 100%; }
+  .batches { list-style: none; padding: 0; margin: 0.4rem 0; }
+  .batches li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.6rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); font-size: 0.9rem; }
+  .del { color: #ef4444; border-color: #ef444455; padding: 0.4rem 0.6rem; font-size: 0.85rem; white-space: nowrap; }
   .ok { color: #16a34a; } .err { color: #ef4444; }
 </style>
