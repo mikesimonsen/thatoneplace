@@ -56,4 +56,6 @@ export interface PlaceCandidate {
   tags?: string[]
   osmId?: string
   distanceM?: number
+  /** Set when this candidate is a place already saved in the app. */
+  saved?: { placeId: string; visits: number; last: string }
 }

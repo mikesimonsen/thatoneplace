@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { searchNearby, searchByName } from './osm'
+  import { searchNearby, searchNamedNear, searchPhoton } from './osm'
+  import { cityCenters, dedupeCandidates, rankCandidates, searchSaved, type CityCenter } from './placesearch'
+  import { db } from './db'
+  import type { Place, Visit } from './types'
   import { addVisit, localInputToIso, nowLocalInput, parseCompanions } from './visits'
   import { resizeImage } from './image'
   import TagInput from './TagInput.svelte'
@@ -9,10 +12,16 @@
 
   let step = $state<'pick' | 'details'>('pick')
   let here = $state<{ lat: number; lng: number } | null>(null)
-  let results = $state<PlaceCandidate[]>([])
+  let nearby = $state<PlaceCandidate[]>([])
+  let remote = $state<PlaceCandidate[]>([])
   let loading = $state(false)
   let error = $state('')
   let query = $state('')
+  let places = $state<Place[]>([])
+  let visits = $state<Visit[]>([])
+  let scope = $state<string>('auto') // 'auto' | 'here' | 'anywhere' | 'city:<name>'
+  let seq = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
 
   let picked = $state<PlaceCandidate | null>(null)
   let manualName = $state('')
@@ -24,37 +33,88 @@
   let photos = $state<{ blob: Blob; thumb?: Blob; width: number; height: number }[]>([])
   let saving = $state(false)
 
+  const cities = $derived<CityCenter[]>(cityCenters(places, visits))
+  const center = $derived.by(() => {
+    if (scope === 'anywhere') return null
+    if (scope.startsWith('city:')) { const c = cities.find((x) => x.city === scope.slice(5)); return c ? { lat: c.lat, lng: c.lng } : null }
+    if (scope === 'here') return here
+    return here ?? (cities[0] ? { lat: cities[0].lat, lng: cities[0].lng } : null) // auto: where you are, else where you were last
+  })
+  const autoLabel = $derived(here ? 'Near my location' : cities[0] ? `Near ${cities[0].city} (last visit)` : 'Anywhere')
+  const saved = $derived(query.trim().length >= 1 ? searchSaved(query, places, visits, center ?? undefined) : [])
+  const savedKeys = $derived(new Set(saved.map((c) => c.osmId).filter(Boolean)))
+  const remoteShown = $derived(remote.filter((c) => !(c.osmId && savedKeys.has(c.osmId)) && !saved.some((s) => s.name.toLowerCase() === c.name.toLowerCase() && Math.abs(s.lat - c.lat) < 0.002 && Math.abs(s.lng - c.lng) < 0.002)))
+
   async function locate() {
     error = ''; loading = true
     try {
       const pos = await new Promise<GeolocationPosition>((res, rej) =>
         navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 15000 }))
       here = { lat: pos.coords.latitude, lng: pos.coords.longitude }
-      results = await searchNearby(here.lat, here.lng)
-      if (results.length === 0) error = 'No named places found nearby. Try searching by name.'
+      nearby = await searchNearby(here.lat, here.lng)
+      if (nearby.length === 0) error = 'No named places found nearby. Try searching by name.'
     } catch (e) {
       error = e instanceof GeolocationPositionError
-        ? 'Could not get your location. Allow location access, or search by name.'
+        ? "Couldn't get your location. Search by name, or pick an area below."
         : (e as Error).message
     } finally { loading = false }
   }
 
-  async function search() {
-    if (!query.trim()) return
-    error = ''; loading = true
+  /** Online search for what's typed: a box around the chosen area first, then widen if little is found. */
+  async function runRemote() {
+    const q = query.trim()
+    const id = ++seq
+    if (q.length < 3) { remote = []; loading = false; return }
+    loading = true; error = ''
+    const c = center
+    let acc: PlaceCandidate[] = []
+    const push = (list: PlaceCandidate[]) => {
+      if (id !== seq) return
+      acc = dedupeCandidates([...acc, ...list])
+      remote = rankCandidates(q, acc)
+    }
     try {
-      results = await searchByName(query.trim(), here ?? undefined)
-      if (results.length === 0) error = 'Nothing found. You can add it manually below.'
-    } catch (e) { error = (e as Error).message } finally { loading = false }
+      if (c) {
+        const results = await Promise.allSettled([
+          searchPhoton(q, c, 25000).then(push),
+          searchNamedNear(q, c, 20000).then(push),
+        ])
+        if (id !== seq) return
+        const failed = results.every((r) => r.status === 'rejected')
+        if (failed) throw (results[0] as PromiseRejectedResult).reason
+        if (remote.length < 3) push(await searchPhoton(q, c)) // widen: anywhere, biased to the area
+      } else {
+        push(await searchPhoton(q))
+      }
+      if (id === seq && remote.length === 0) error = 'Nothing found. Try fewer letters, another area, or add it manually below.'
+    } catch (e) {
+      if (id === seq) error = (e as Error).message
+    } finally { if (id === seq) loading = false }
   }
 
-  function pick(c: PlaceCandidate) { picked = c; category = c.category; tags = [...(c.tags ?? [])]; step = 'details' }
+  function onType() {
+    clearTimeout(timer)
+    error = ''
+    if (query.trim().length < 3) { seq++; remote = []; loading = false; return }
+    loading = true
+    timer = setTimeout(runRemote, 650)
+  }
+
+  function onScope() { if (query.trim().length >= 3) runRemote() }
+
+  $effect(() => {
+    db.places.toArray().then((p) => (places = p))
+    db.visits.toArray().then((v) => (visits = v))
+    return () => clearTimeout(timer)
+  })
 
   function pickManual() {
     const name = manualName.trim() || query.trim()
     if (!name) { error = 'Type a name first.'; return }
     pick({ name, lat: here?.lat ?? 0, lng: here?.lng ?? 0, category: 'other' })
   }
+
+  function pick(c: PlaceCandidate) { picked = c; category = c.category; tags = [...(c.tags ?? [])]; step = 'details' }
 
   async function addPhotos(e: Event) {
     const files = (e.currentTarget as HTMLInputElement).files
@@ -76,24 +136,40 @@
   $effect(() => { locate() })
 </script>
 
+{#snippet row(c: PlaceCandidate)}
+  <li><button onclick={() => pick(c)}>
+    <span class="name">{c.name}{#if c.saved}<span class="badge">been here{c.saved.visits > 1 ? ` ×${c.saved.visits}` : ''}</span>{/if}</span>
+    <span class="meta">{CATEGORY_LABELS[c.category]}{c.tags?.length ? ` (${c.tags.slice(0, 2).join(', ')})` : ''}{c.distanceM != null ? ` · ${c.distanceM < 1000 ? `${c.distanceM} m` : c.distanceM < 100000 ? `${(c.distanceM / 1000).toFixed(1)} km` : `${Math.round(c.distanceM / 1000)} km`}` : ''}{c.address ? ` · ${c.address}` : ''}{c.city ? ` · ${c.city}` : ''}</span>
+  </button></li>
+{/snippet}
+
 <div class="wrap">
   {#if step === 'pick'}
     <div class="bar"><button class="link" onclick={oncancel}>Cancel</button><h2>Where are you?</h2><span></span></div>
-    <form onsubmit={(e) => { e.preventDefault(); search() }} class="search">
-      <input placeholder="Search by name…" bind:value={query} enterkeyhint="search" />
-      <button>Search</button>
-    </form>
-    <button class="link here" onclick={locate}>↻ Nearby places</button>
-    {#if loading}<p class="hint">Searching…</p>{/if}
+    <input class="q" type="search" placeholder="Search by name — part of a name is fine" bind:value={query} oninput={onType} enterkeyhint="search" autocapitalize="off" autocorrect="off" />
+    <div class="scope">
+      <select bind:value={scope} onchange={onScope} aria-label="Search area">
+        <option value="auto">{autoLabel}</option>
+        {#each cities.filter((c) => here || c !== cities[0]) as c (c.city)}<option value={`city:${c.city}`}>Near {c.city}</option>{/each}
+        <option value="anywhere">Anywhere</option>
+      </select>
+      {#if !query.trim()}<button class="link" onclick={locate}>↻ Nearby places</button>{/if}
+    </div>
+    {#if loading}<p class="hint">{remoteShown.length || saved.length ? 'Looking for more…' : 'Searching…'}</p>{/if}
     {#if error}<p class="hint err">{error}</p>{/if}
-    <ul>
-      {#each results as c}
-        <li><button onclick={() => pick(c)}>
-          <span class="name">{c.name}</span>
-          <span class="meta">{CATEGORY_LABELS[c.category]}{c.distanceM != null ? ` · ${c.distanceM} m` : ''}{c.address ? ` · ${c.address}` : ''}{c.city ? ` · ${c.city}` : ''}</span>
-        </button></li>
-      {/each}
-    </ul>
+
+    {#if !query.trim()}
+      <ul>{#each nearby as c}{@render row(c)}{/each}</ul>
+    {:else}
+      {#if saved.length}
+        <h3>Places you've been</h3>
+        <ul>{#each saved as c}{@render row(c)}{/each}</ul>
+      {/if}
+      {#if remoteShown.length}
+        <h3>{saved.length ? 'Other matches' : 'Matches'}</h3>
+        <ul>{#each remoteShown as c}{@render row(c)}{/each}</ul>
+      {/if}
+    {/if}
     <div class="manual">
       <p class="hint">Not listed?</p>
       <input placeholder="Place name" bind:value={manualName} />
@@ -120,14 +196,16 @@
   .wrap { padding: 0 1rem 2rem; }
   .bar { display: grid; grid-template-columns: 5rem 1fr 5rem; align-items: center; padding: 0.6rem 0; }
   h2 { margin: 0; font-size: 1.05rem; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .search { display: flex; gap: 0.5rem; }
-  .search input { flex: 1; }
+  .q { width: 100%; font-size: 1rem; }
+  .scope { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin: 0.5rem 0; }
+  .scope select { font-size: 0.85rem; padding: 0.35rem 0.5rem; max-width: 60%; }
+  h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.6; margin: 1rem 0 0; }
+  .badge { margin-left: 8px; font-size: 0.7rem; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: #22c55e33; color: #15803d; vertical-align: 1px; }
   input, select, textarea, button { font: inherit; padding: 0.6rem; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); background: transparent; color: inherit; box-sizing: border-box; }
   .field { margin-top: 0.9rem; font-size: 0.85rem; }
   label { display: block; margin-top: 0.9rem; font-size: 0.85rem; opacity: 0.9; }
   label input, label select, label textarea { display: block; width: 100%; margin-top: 4px; font-size: 1rem; }
   .link { border: none; padding: 0.4rem 0; color: #f59e0b; background: none; text-align: left; }
-  .here { margin: 0.5rem 0; }
   ul { list-style: none; padding: 0; margin: 0; }
   li button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 0.7rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); cursor: pointer; }
   .name { display: block; font-weight: 600; }

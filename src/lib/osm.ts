@@ -1,5 +1,6 @@
 import type { Category, PlaceCandidate } from './types'
 import { tagsFromOsm } from './tags'
+import { norm } from './search'
 
 type Tags = Record<string, string | undefined>
 
@@ -57,11 +58,14 @@ interface PhotonFeature {
     street?: string; housenumber?: string; city?: string; country?: string }
 }
 
-export function parsePhoton(features: PhotonFeature[]): PlaceCandidate[] {
+const POI_KEYS = new Set(['amenity', 'tourism', 'shop', 'leisure', 'historic', 'natural', 'craft', 'office', 'sport'])
+
+export function parsePhoton(features: PhotonFeature[], poiOnly = false): PlaceCandidate[] {
   const out: PlaceCandidate[] = []
   for (const f of features) {
     const p = f.properties
     if (!p.name) continue
+    if (poiOnly && !(p.osm_key && POI_KEYS.has(p.osm_key))) continue
     const tags: Tags = {}
     if (p.osm_key) tags[p.osm_key] = p.osm_value
     out.push({
@@ -97,5 +101,54 @@ export async function searchByName(query: string, near?: { lat: number; lng: num
   if (!res.ok) throw new Error(`Search failed (${res.status})`)
   const list = parsePhoton((await res.json()).features ?? [])
   if (near) for (const c of list) c.distanceM = Math.round(haversineM(near.lat, near.lng, c.lat, c.lng))
+  return list
+}
+
+/** Regex (Overpass flavour, used with ,i) for a partial, accent-tolerant name match. */
+export function nameRegex(query: string): string {
+  const classes: Record<string, string> = {
+    a: 'aàáâãäå', e: 'eèéêë', i: 'iìíîï', o: 'oòóôõö', u: 'uùúûü', c: 'cç', n: 'nñ', s: 'sß',
+  }
+  // An optional apostrophe is allowed between letters so "joes" finds "Joe's".
+  return norm(query).split('').map((ch) => {
+    if (ch === ' ') return "[ '’&.-]+"
+    const cls = classes[ch]
+    return cls ? `[${cls}]` : /[a-z0-9]/.test(ch) ? ch : ''
+  }).join("['’]?")
+}
+
+const NAMED_AMENITIES = 'restaurant|fast_food|cafe|bar|pub|nightclub|ice_cream|biergarten|food_court|cinema|theatre|arts_centre|marketplace'
+
+/** Partial-name search within radiusM of a point, via Overpass (substring, case/accent-insensitive). */
+export async function searchNamedNear(query: string, center: { lat: number; lng: number }, radiusM = 20000): Promise<PlaceCandidate[]> {
+  const re = nameRegex(query)
+  if (re.length < 2) return []
+  const a = `(around:${radiusM},${center.lat},${center.lng})["name"~"${re}",i]`
+  const q = `[out:json][timeout:20];(
+    nwr${a}["amenity"~"^(${NAMED_AMENITIES})$"];
+    nwr${a}["tourism"];
+    nwr${a}["shop"];
+    nwr${a}["leisure"];
+    nwr${a}["historic"];
+  );out center 60;`
+  const res = await fetch(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(10000) })
+  if (!res.ok) throw new Error(`Place search failed (${res.status})`)
+  return parseOverpass((await res.json()).elements ?? [], center.lat, center.lng)
+}
+
+/** Photon search restricted to a box around a point (or global when no center). Points of interest only. */
+export async function searchPhoton(query: string, center?: { lat: number; lng: number }, boxM?: number): Promise<PlaceCandidate[]> {
+  let url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=15`
+  if (center) {
+    url += `&lat=${center.lat}&lon=${center.lng}`
+    if (boxM) {
+      const dLat = boxM / 111320, dLng = boxM / (111320 * Math.max(0.2, Math.cos((center.lat * Math.PI) / 180)))
+      url += `&bbox=${center.lng - dLng},${center.lat - dLat},${center.lng + dLng},${center.lat + dLat}`
+    }
+  }
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`Search failed (${res.status})`)
+  const list = parsePhoton((await res.json()).features ?? [], true)
+  if (center) for (const c of list) c.distanceM = Math.round(haversineM(center.lat, center.lng, c.lat, c.lng))
   return list
 }
