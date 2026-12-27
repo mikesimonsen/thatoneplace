@@ -12,6 +12,7 @@ export interface ImportEntry {
   /** Geocoded match, or null to import without a map location. */
   place: PlaceCandidate | null
   city?: string
+  neighborhood?: string
   country?: string
 }
 
@@ -35,7 +36,7 @@ export async function importEntries(entries: ImportEntry[], batchId: string, sou
         (p.name.toLowerCase() === name.toLowerCase() && sameSpot(p, { lat, lng })))
       if (!place) {
         const np: Place = {
-          id: newId(), name, lat, lng, address: c?.address, city: e.city || c?.city, country: e.country || c?.country,
+          id: newId(), name, lat, lng, address: c?.address, city: e.city || c?.city, neighborhood: e.neighborhood || undefined, country: e.country || c?.country,
           category: e.category ?? c?.category ?? 'other', tags: normTags([...(c?.tags ?? []), ...(e.tags ?? [])]), externalIds: { osm: c?.osmId }, createdAt: now,
         }
         await db.places.add(np); places.push(np); place = np; result.newPlaces++

@@ -45,3 +45,8 @@ test('nameSimilarity', () => {
   expect(nameSimilarity('Zuni Cafe', 'Starbucks')).toBeLessThan(0.3)
   expect(geoKey('Zuni Café', 'San Francisco')).toBe(geoKey('zuni cafe', 'san francisco'))
 })
+
+test('neighborhood and country columns', () => {
+  const r = parseVisitsCsv('name,city,neighborhood,country,date,tags\nSanteria,San Francisco,Castro,United States,2026-12-04,mexican\n')
+  expect(r.rows[0]).toMatchObject({ neighborhood: 'Castro', country: 'United States', tags: ['mexican'] })
+})

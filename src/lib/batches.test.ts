@@ -32,3 +32,8 @@ test('deleting a batch removes its visits and orphaned places but keeps real che
   expect(await db.places.count()).toBe(1) // 'Other' was orphaned and removed; Zuni stays (real visit)
   expect(await listBatches()).toEqual([])
 })
+
+test('neighborhood is saved on new places', async () => {
+  await importEntries([{ ...e('2018-01-01T12:00:00+00:00', null, 'Castro Cafe'), neighborhood: 'Castro', city: 'San Francisco' }], 'b1')
+  expect((await db.places.toArray())[0]).toMatchObject({ neighborhood: 'Castro', city: 'San Francisco' })
+})

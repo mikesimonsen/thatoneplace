@@ -27,6 +27,7 @@ const HEADER_ALIASES: Record<string, string[]> = {
   name: ['name', 'place', 'venue', 'venue name', 'place name'],
   city: ['city', 'location', 'town', 'area'],
   country: ['country'],
+  neighborhood: ['neighborhood', 'neighbourhood', 'district'],
   date: ['date', 'when', 'visited', 'visited at', 'visited_at', 'checkin date', 'check-in date', 'created at', 'time'],
   category: ['category', 'type'],
   tags: ['tags', 'cuisine', 'tag', 'food', 'diet'],
@@ -119,6 +120,7 @@ export interface CsvRow {
   line: number
   name: string
   city: string
+  neighborhood: string
   country: string
   dateIso: string | null
   datePrecision?: 'day' | 'month' | 'year'
@@ -144,7 +146,7 @@ export function parseVisitsCsv(text: string): ParsedCsv {
     const d = parseDate(get(r, 'date'))
     if (!d) problems.push(`Row ${i + 2} (${name}): date "${get(r, 'date')}" not understood — skipped.`)
     rows.push({
-      line: i + 2, name, city: get(r, 'city'), country: get(r, 'country'),
+      line: i + 2, name, city: get(r, 'city'), neighborhood: get(r, 'neighborhood'), country: get(r, 'country'),
       dateIso: d?.iso ?? null, datePrecision: d?.precision, category: parseCategory(get(r, 'category')),
       note: get(r, 'note'), companions: get(r, 'companions').split(/[;,]/).map((x) => x.trim()).filter(Boolean),
       tags: get(r, 'tags').split(/[;,]/).map((x) => x.trim()).filter(Boolean),
