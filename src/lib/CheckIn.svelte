@@ -2,6 +2,7 @@
   import { searchNearby, searchNamedNear, searchPhoton } from './osm'
   import { cityCenters, dedupeCandidates, rankCandidates, searchSaved, type CityCenter } from './placesearch'
   import { db } from './db'
+  import { hasFsqKey, searchFoursquare } from './fsq'
   import type { Place, Visit } from './types'
   import { addVisit, localInputToIso, nowLocalInput, parseCompanions } from './visits'
   import { resizeImage } from './image'
@@ -51,7 +52,11 @@
       const pos = await new Promise<GeolocationPosition>((res, rej) =>
         navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 15000 }))
       here = { lat: pos.coords.latitude, lng: pos.coords.longitude }
-      nearby = await searchNearby(here.lat, here.lng)
+      const [osm, fsq] = await Promise.all([
+        searchNearby(here.lat, here.lng).catch(() => [] as PlaceCandidate[]),
+        hasFsqKey() ? searchFoursquare({ ll: here, radiusM: 250, limit: 30 }).catch(() => [] as PlaceCandidate[]) : Promise.resolve([] as PlaceCandidate[]),
+      ])
+      nearby = dedupeCandidates([...fsq, ...osm]).sort((a, b) => (a.distanceM ?? 1e9) - (b.distanceM ?? 1e9))
       if (nearby.length === 0) error = 'No named places found nearby. Try searching by name.'
     } catch (e) {
       error = e instanceof GeolocationPositionError
@@ -78,6 +83,7 @@
         const results = await Promise.allSettled([
           searchPhoton(q, c, 25000).then(push),
           searchNamedNear(q, c, 20000).then(push),
+          ...(hasFsqKey() ? [searchFoursquare({ query: q, ll: c, radiusM: 25000, limit: 15 }).then(push)] : []),
         ])
         if (id !== seq) return
         const failed = results.every((r) => r.status === 'rejected')

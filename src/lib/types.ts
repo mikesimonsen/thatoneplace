@@ -55,6 +55,7 @@ export interface PlaceCandidate {
   category: Category
   tags?: string[]
   osmId?: string
+  fsqId?: string
   osmKey?: string // OSM feature key (amenity, tourism, place, …), when known
   distanceM?: number
   /** Set when this candidate is a place already saved in the app. */

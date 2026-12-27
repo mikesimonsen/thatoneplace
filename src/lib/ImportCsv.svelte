@@ -2,6 +2,7 @@
   import { parseVisitsCsv, geoKey, newBatchId, type CsvRow } from './csvimport'
   import { choose, cityAnchors, cityKeyOf, isAcceptable, nameVariants, scoreCandidates, type Scored } from './placematch'
   import { checkSearchServices, searchByName, searchNominatim, type CheckResult } from './osm'
+  import { FsqError, hasFsqKey, searchFoursquare } from './fsq'
   import { importEntries, type ImportEntry } from './batches'
   import type { PlaceCandidate } from './types'
 
@@ -40,7 +41,8 @@
 
   let lastError = $state('')
   let photonFails = 0
-  let used = $state({ photon: 0, nominatim: 0 })
+  let used = $state({ foursquare: 0, photon: 0, nominatim: 0 })
+  let keyProblem = $state('')
   let checks = $state<CheckResult[] | null>(null)
   let checking = $state(false)
 
@@ -50,22 +52,35 @@
     checking = false
   }
 
-  /** One network search: Photon first, OpenStreetMap's Nominatim as a backup, then retry with growing pauses. */
-  async function searchWithRetry(query: string): Promise<PlaceCandidate[] | null> {
+  let fsqDisabled = false
+
+  /**
+   * One network search. With a Foursquare key it goes first; otherwise (or on failure) Photon, then Nominatim.
+   * `only: 'osm'` skips Foursquare. Retries with growing pauses.
+   */
+  async function searchWithRetry(name: string, l: Lookup, only?: 'osm'): Promise<PlaceCandidate[] | null> {
+    const text = `${name} ${l.city} ${l.country}`.replace(/\s+/g, ' ').trim()
     const waits = [2000, 4000, 8000, 15000]
     for (let attempt = 0; ; attempt++) {
-      // After Photon fails twice in a row, try the backup first.
-      const order = photonFails >= 2 ? ['nominatim', 'photon'] as const : ['photon', 'nominatim'] as const
+      const order: ('fsq' | 'photon' | 'nominatim')[] = photonFails >= 2 ? ['nominatim', 'photon'] : ['photon', 'nominatim']
+      if (only !== 'osm' && hasFsqKey() && !fsqDisabled) order.unshift('fsq')
       const errors: string[] = []
       for (const which of order) {
         try {
-          const r = which === 'photon' ? await searchByName(query) : await searchNominatim(query)
+          let r: PlaceCandidate[]
+          if (which === 'fsq') r = await searchFoursquare({ query: name, near: [l.city, l.country].filter(Boolean).join(', ') || undefined, limit: 10 })
+          else if (which === 'photon') r = await searchByName(text)
+          else r = await searchNominatim(text)
           if (which === 'photon') photonFails = 0
-          used[which]++
+          used[which === 'fsq' ? 'foursquare' : which]++
           return r
         } catch (e) {
           errors.push((e as Error).message)
           if (which === 'photon') photonFails++
+          if (e instanceof FsqError && e.fatal) {
+            fsqDisabled = true
+            keyProblem = `Foursquare said: ${e.message}. Continuing with the free services. Check your key in ⚙︎ → Data.`
+          }
         }
       }
       lastError = errors.join(' · ')
@@ -85,12 +100,18 @@
     const variants = nameVariants(l.name)
     for (let i = 0; i < variants.length; i++) {
       const v = variants[i]
-      const res = await searchWithRetry(`${v} ${l.city} ${l.country}`.replace(/\s+/g, ' ').trim())
+      const res = await searchWithRetry(v, l)
       if (res === null) { if (i === 0) l.failed = true; return !l.failed }
       const scored = scoreCandidates(v, res)
       l.all = [...l.all, ...scored.filter((s) => !l.all.some((x) => x.c.osmId && x.c.osmId === s.c.osmId))]
       if (scored.some(isAcceptable)) break
       if (i < variants.length - 1) await sleep(gap)
+    }
+    // Second opinion from the free OpenStreetMap services when Foursquare found nothing plausible.
+    if (!l.all.some(isAcceptable) && hasFsqKey() && !fsqDisabled) {
+      await sleep(gap)
+      const res = await searchWithRetry(variants[0], l, 'osm')
+      if (res) l.all = [...l.all, ...scoreCandidates(variants[0], res)]
     }
     return true
   }
@@ -110,6 +131,7 @@
   async function runLookups(todo: Lookup[]) {
     stage = 'looking'; cancelled = false; status = ''; error = ''
     let consecutiveFails = 0
+    fsqDisabled = false; keyProblem = ''
     for (const l of todo) {
       if (cancelled) break
       const ok = await lookupOne(l)
@@ -187,6 +209,7 @@
   {:else if stage === 'looking'}
     <p>Looking up places… {progress} / {lookups.length}</p>
     <progress value={progress} max={lookups.length}></progress>
+    {#if keyProblem}<p class="err small">{keyProblem}</p>{/if}
     {#if status}<p class="meta">{status}</p>{/if}
     {#if lastError && status}<p class="meta small">Last error: {lastError}</p>{/if}
     <p class="meta">About one place per second, to stay within the free search service's limits. Keep this screen open.</p>
@@ -194,6 +217,8 @@
 
   {:else if stage === 'review'}
     {#if error}<p class="err">{error}</p>{/if}
+    {#if keyProblem}<p class="err small">{keyProblem}</p>{/if}
+    {#if used.foursquare}<p class="meta small">Looked up with Foursquare: {used.foursquare} · free OpenStreetMap services: {used.photon + used.nominatim}</p>{/if}
     {#if lastError && lookups.some((l) => l.failed)}<p class="meta small">Last error: {lastError}</p>{/if}
     {#if lookups.some((l) => l.failed || !l.done)}
       <p class="err">{lookups.filter((l) => l.failed || !l.done).length} places couldn't be looked up yet.</p>

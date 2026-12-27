@@ -18,6 +18,10 @@ export async function findExistingPlace(c: PlaceCandidate): Promise<Place | unde
     const byOsm = all.find((p) => p.externalIds.osm === c.osmId)
     if (byOsm) return byOsm
   }
+  if (c.fsqId) {
+    const byFsq = all.find((p) => p.externalIds.fsq === c.fsqId)
+    if (byFsq) return byFsq
+  }
   const near = (p: Place) => Math.abs(p.lat - c.lat) < 0.001 && Math.abs(p.lng - c.lng) < 0.001
   return all.find((p) => p.name.toLowerCase() === c.name.toLowerCase() && near(p))
 }
@@ -34,7 +38,7 @@ export async function addVisit(input: NewVisitInput): Promise<Visit> {
       place = {
         id: newId(), name: input.place.name, lat: input.place.lat, lng: input.place.lng,
         address: input.place.address, city: input.place.city, country: input.place.country,
-        category: input.place.category, tags, externalIds: { osm: input.place.osmId }, createdAt: now,
+        category: input.place.category, tags, externalIds: { osm: input.place.osmId, fsq: input.place.fsqId }, createdAt: now,
       }
       await db.places.add(place)
     }

@@ -3,6 +3,7 @@
   import { db } from './db'
   import { listBatches, deleteBatch, type BatchInfo } from './batches'
   import { shareApp } from './share'
+  import { clearFsqKey, getFsqKey, setFsqKey, testFsqKey } from './fsq'
   import { buildExport, deliver, exportFilename, getLastExport, importFile, markExported, ImportError } from './backup'
 
   let { onclose, onimportcsv, onwelcome }: { onclose: () => void; onimportcsv: () => void; onwelcome: () => void } = $props()
@@ -22,6 +23,19 @@
     navigator.storage?.persisted?.().then((p) => (persisted = p))
     return () => sub.unsubscribe()
   })
+
+  let fsqSaved = $state(!!getFsqKey())
+  let fsqDraft = $state('')
+  let fsqTest = $state<{ ok: boolean; detail: string } | null>(null)
+  let fsqBusy = $state(false)
+
+  async function saveFsq() {
+    if (!fsqDraft.trim()) return
+    setFsqKey(fsqDraft); fsqDraft = ''; fsqSaved = true
+    fsqBusy = true; fsqTest = await testFsqKey(); fsqBusy = false
+  }
+  async function runFsqTest() { fsqBusy = true; fsqTest = null; fsqTest = await testFsqKey(); fsqBusy = false }
+  function removeFsq() { clearFsqKey(); fsqSaved = false; fsqTest = null }
 
   const daysSince = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)
 
@@ -101,6 +115,17 @@
     </ul>
   {/if}
 
+  <h3>Foursquare place search <span class="opt">optional</span></h3>
+  <p class="meta">Foursquare knows far more restaurants and bars than the free OpenStreetMap data. If you have your own Foursquare Places API key, paste it here and place searches and imports will use it first. The key is kept only on this phone, is never included in exports, and is sent only to Foursquare. Your search text and location go to Foursquare when it's set. Check Foursquare's terms and free limits for your key.</p>
+  {#if fsqSaved}
+    <p class="ok">✓ Key saved on this device.</p>
+    <div class="row"><button disabled={fsqBusy} onclick={runFsqTest}>{fsqBusy ? 'Testing…' : 'Test key'}</button><button class="del" onclick={removeFsq}>Remove key</button></div>
+  {:else}
+    <input class="keyin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste Foursquare API key" bind:value={fsqDraft} />
+    <button class="wide" disabled={!fsqDraft.trim() || fsqBusy} onclick={saveFsq}>Save key</button>
+  {/if}
+  {#if fsqTest}<p class:ok={fsqTest.ok} class:err={!fsqTest.ok}>{fsqTest.ok ? '✓' : '✗'} Foursquare: {fsqTest.detail}</p>{/if}
+
   <h3>Share this app</h3>
   <p class="meta">Send a friend the link and how to add it to their Home Screen. They get their own private copy; nothing of yours is shared.</p>
   <button class="wide" onclick={doShare}>Share this app…</button>
@@ -128,5 +153,8 @@
   .batches { list-style: none; padding: 0; margin: 0.4rem 0; }
   .batches li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.6rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); font-size: 0.9rem; }
   .del { color: #ef4444; border-color: #ef444455; padding: 0.4rem 0.6rem; font-size: 0.85rem; white-space: nowrap; }
+  .opt { font-size: 0.7rem; font-weight: 400; opacity: 0.6; margin-left: 6px; }
+  .keyin { width: 100%; box-sizing: border-box; font: inherit; padding: 0.7rem; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); background: transparent; color: inherit; margin-bottom: 0.5rem; }
+  .row { display: flex; gap: 0.5rem; } .row button { flex: 1; }
   .ok { color: #16a34a; } .err { color: #ef4444; }
 </style>

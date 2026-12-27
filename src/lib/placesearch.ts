@@ -28,7 +28,7 @@ export function rankCandidates(query: string, cands: PlaceCandidate[]): PlaceCan
 export function dedupeCandidates(cands: PlaceCandidate[]): PlaceCandidate[] {
   const out: PlaceCandidate[] = []
   for (const c of cands) {
-    const dup = out.find((o) => (c.osmId && o.osmId === c.osmId) || (norm(o.name) === norm(c.name) && haversineM(o.lat, o.lng, c.lat, c.lng) < 150))
+    const dup = out.find((o) => (c.osmId && o.osmId === c.osmId) || (c.fsqId && o.fsqId === c.fsqId) || (norm(o.name) === norm(c.name) && haversineM(o.lat, o.lng, c.lat, c.lng) < 150))
     if (!dup) out.push(c)
     else if (!dup.tags?.length && c.tags?.length) dup.tags = c.tags
   }

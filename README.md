@@ -28,6 +28,8 @@ What it does:
 - The app uses free community services, and these see what you search for:
   - **Map tiles:** OpenFreeMap (tiles.openfreemap.org), requested for the area you view.
   - **Place and address search:** Photon (photon.komoot.io) and Overpass (overpass-api.de), both based on OpenStreetMap. They receive your search text and approximate location. The app also asks Photon for the city and neighborhood of places you save.
+  - **Optional: Foursquare.** If you paste your own Foursquare Places API key in ⚙︎ → Data, place searches and CSV imports use Foursquare first, and your search text and approximate location go to Foursquare too. The key is stored only on your device and is never part of an export.
+  - **Backup geocoder:** if Photon is unreachable, the CSV import falls back to OpenStreetMap's Nominatim.
   - Nothing is sent to any other service. There is no analytics.
 - OpenStreetMap coverage of restaurants and shops varies by region. If a place isn't found, add it yourself with the map picker.
 

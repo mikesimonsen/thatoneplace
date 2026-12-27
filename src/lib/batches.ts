@@ -32,12 +32,12 @@ export async function importEntries(entries: ImportEntry[], batchId: string, sou
       const lat = c?.lat ?? 0, lng = c?.lng ?? 0
       const name = c ? e.name : e.name // keep the name the user wrote; geocoder only supplies location
       let place = places.find((p) =>
-        (c?.osmId && p.externalIds.osm === c.osmId) ||
+        (c?.osmId && p.externalIds.osm === c.osmId) || (c?.fsqId && p.externalIds.fsq === c.fsqId) ||
         (p.name.toLowerCase() === name.toLowerCase() && sameSpot(p, { lat, lng })))
       if (!place) {
         const np: Place = {
           id: newId(), name, lat, lng, address: c?.address, city: e.city || c?.city, neighborhood: e.neighborhood || undefined, country: e.country || c?.country,
-          category: e.category ?? c?.category ?? 'other', tags: normTags([...(c?.tags ?? []), ...(e.tags ?? [])]), externalIds: { osm: c?.osmId }, createdAt: now,
+          category: e.category ?? c?.category ?? 'other', tags: normTags([...(c?.tags ?? []), ...(e.tags ?? [])]), externalIds: { osm: c?.osmId, fsq: c?.fsqId }, createdAt: now,
         }
         await db.places.add(np); places.push(np); place = np; result.newPlaces++
       }
