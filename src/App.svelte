@@ -5,6 +5,7 @@
   import Detail from './lib/Detail.svelte'
   import Data from './lib/Data.svelte'
   import Search from './lib/Search.svelte'
+  import Welcome from './lib/Welcome.svelte'
   import { enrichPlaces } from './lib/geo'
   import ImportCsv from './lib/ImportCsv.svelte'
   import { db, requestPersistence } from './lib/db'
@@ -16,6 +17,10 @@
     || matchMedia('(display-mode: standalone)').matches
   const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent)
 
+  const WELCOME_KEY = 'thatoneplace.welcomed'
+  let showWelcome = $state(localStorage.getItem(WELCOME_KEY) == null)
+  function closeWelcome() { localStorage.setItem(WELCOME_KEY, new Date().toISOString()); showWelcome = false }
+
   $effect(() => { requestPersistence(); enrichPlaces().catch(() => {}) })
 
   async function openPlace(placeId: string) {
@@ -24,6 +29,8 @@
     if (latest) view = { name: 'detail', id: latest.id }
   }
 </script>
+
+{#if showWelcome}<Welcome onclose={closeWelcome} installHelp={isIos && !standalone} />{/if}
 
 <main>
   {#if view.name === 'tabs'}
@@ -50,7 +57,7 @@
   {:else if view.name === 'search'}
     <Search onopen={(id) => (view = { name: 'detail', id })} onclose={() => (view = { name: 'tabs' })} />
   {:else if view.name === 'data'}
-    <Data onclose={() => (view = { name: 'tabs' })} onimportcsv={() => (view = { name: 'csv' })} />
+    <Data onwelcome={() => (showWelcome = true)} onclose={() => (view = { name: 'tabs' })} onimportcsv={() => (view = { name: 'csv' })} />
   {:else if view.name === 'csv'}
     <ImportCsv onclose={() => (view = { name: 'data' })} />
   {:else}

@@ -5,7 +5,7 @@
   import { shareApp } from './share'
   import { buildExport, deliver, exportFilename, getLastExport, importFile, markExported, ImportError } from './backup'
 
-  let { onclose, onimportcsv }: { onclose: () => void; onimportcsv: () => void } = $props()
+  let { onclose, onimportcsv, onwelcome }: { onclose: () => void; onimportcsv: () => void; onwelcome: () => void } = $props()
   let batches = $state<BatchInfo[]>([])
   let counts = $state({ places: 0, visits: 0, photos: 0 })
   let usage = $state<string>('')
@@ -104,6 +104,10 @@
   <h3>Share this app</h3>
   <p class="meta">Send a friend the link and how to add it to their Home Screen. They get their own private copy; nothing of yours is shared.</p>
   <button class="wide" onclick={doShare}>Share this app…</button>
+
+  <h3>About</h3>
+  <p class="meta">Everything is stored on this device. Nothing is uploaded, and there are no accounts.</p>
+  <button class="wide" onclick={onwelcome}>How this works</button>
 
   {#if message}<p class="ok">{message}</p>{/if}
   {#if error}<p class="err">{error}</p>{/if}
