@@ -19,7 +19,7 @@
   let note = $state('')
   let companions = $state('')
   let category = $state<Category>('other')
-  let photos = $state<{ blob: Blob; width: number; height: number }[]>([])
+  let photos = $state<{ blob: Blob; thumb?: Blob; width: number; height: number }[]>([])
   let saving = $state(false)
 
   async function locate() {

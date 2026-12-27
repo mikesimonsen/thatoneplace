@@ -15,7 +15,7 @@
   let editing = $state(false)
   let when = $state(''), note = $state(''), companions = $state(''), category = $state<Category>('other')
   let removed = $state<string[]>([])
-  let added = $state<{ blob: Blob; width: number; height: number }[]>([])
+  let added = $state<{ blob: Blob; thumb?: Blob; width: number; height: number }[]>([])
 
   $effect(() => {
     const sub = liveQuery(async () => {

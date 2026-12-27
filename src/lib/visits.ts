@@ -6,7 +6,7 @@ export interface NewVisitInput {
   visitedAt: string
   note?: string
   companions: string[]
-  photos: { blob: Blob; width: number; height: number }[]
+  photos: { blob: Blob; thumb?: Blob; width: number; height: number }[]
 }
 
 /** Find an already-saved place matching a candidate (same OSM id, or same name within ~100 m). */
@@ -35,7 +35,7 @@ export async function addVisit(input: NewVisitInput): Promise<Visit> {
     const visitId = newId()
     const photoIds: string[] = []
     for (const p of input.photos) {
-      const photo: Photo = { id: newId(), visitId, blob: p.blob, width: p.width, height: p.height }
+      const photo: Photo = { id: newId(), visitId, blob: p.blob, thumb: p.thumb, width: p.width, height: p.height }
       await db.photos.add(photo)
       photoIds.push(photo.id)
     }
@@ -50,7 +50,7 @@ export async function addVisit(input: NewVisitInput): Promise<Visit> {
 
 export async function updateVisit(
   id: string,
-  patch: { visitedAt: string; note?: string; companions: string[]; category: Category; removePhotoIds: string[]; addPhotos: { blob: Blob; width: number; height: number }[] },
+  patch: { visitedAt: string; note?: string; companions: string[]; category: Category; removePhotoIds: string[]; addPhotos: { blob: Blob; thumb?: Blob; width: number; height: number }[] },
 ) {
   await db.transaction('rw', db.places, db.visits, db.photos, async () => {
     const v = await db.visits.get(id)
@@ -58,7 +58,7 @@ export async function updateVisit(
     for (const pid of patch.removePhotoIds) await db.photos.delete(pid)
     const keep = v.photoIds.filter((p) => !patch.removePhotoIds.includes(p))
     for (const p of patch.addPhotos) {
-      const photo: Photo = { id: newId(), visitId: id, blob: p.blob, width: p.width, height: p.height }
+      const photo: Photo = { id: newId(), visitId: id, blob: p.blob, thumb: p.thumb, width: p.width, height: p.height }
       await db.photos.add(photo)
       keep.push(photo.id)
     }

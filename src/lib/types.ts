@@ -37,6 +37,7 @@ export interface Photo {
   id: string
   visitId: string
   blob: Blob
+  thumb?: Blob // small preview for lists; falls back to blob when absent
   width: number
   height: number
   takenAt?: string
