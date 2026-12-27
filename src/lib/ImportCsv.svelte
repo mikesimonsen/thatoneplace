@@ -1,7 +1,7 @@
 <script lang="ts">
   import { parseVisitsCsv, geoKey, newBatchId, type CsvRow } from './csvimport'
   import { choose, cityAnchors, cityKeyOf, isAcceptable, nameVariants, scoreCandidates, type Scored } from './placematch'
-  import { searchByName } from './osm'
+  import { checkSearchServices, searchByName, searchNominatim, type CheckResult } from './osm'
   import { importEntries, type ImportEntry } from './batches'
   import type { PlaceCandidate } from './types'
 
@@ -38,21 +38,44 @@
 
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-  /** One network search, retrying with growing pauses. The search service throttles bursts and (via CORS) that just looks like a network error. */
+  let lastError = $state('')
+  let photonFails = 0
+  let used = $state({ photon: 0, nominatim: 0 })
+  let checks = $state<CheckResult[] | null>(null)
+  let checking = $state(false)
+
+  async function runCheck() {
+    checking = true; checks = null
+    checks = await checkSearchServices()
+    checking = false
+  }
+
+  /** One network search: Photon first, OpenStreetMap's Nominatim as a backup, then retry with growing pauses. */
   async function searchWithRetry(query: string): Promise<PlaceCandidate[] | null> {
     const waits = [2000, 4000, 8000, 15000]
     for (let attempt = 0; ; attempt++) {
-      try {
-        return await searchByName(query)
-      } catch {
-        if (cancelled) return null
-        if (!navigator.onLine) { status = 'You appear to be offline. Waiting for a connection…'; while (!navigator.onLine && !cancelled) await sleep(1000); continue }
-        if (attempt >= waits.length) return null
-        gap = Math.min(3000, gap + 400) // slow down for the rest of the run
-        status = `The place search asked us to slow down. Waiting ${waits[attempt] / 1000}s and retrying…`
-        await sleep(waits[attempt])
-        status = ''
+      // After Photon fails twice in a row, try the backup first.
+      const order = photonFails >= 2 ? ['nominatim', 'photon'] as const : ['photon', 'nominatim'] as const
+      const errors: string[] = []
+      for (const which of order) {
+        try {
+          const r = which === 'photon' ? await searchByName(query) : await searchNominatim(query)
+          if (which === 'photon') photonFails = 0
+          used[which]++
+          return r
+        } catch (e) {
+          errors.push((e as Error).message)
+          if (which === 'photon') photonFails++
+        }
       }
+      lastError = errors.join(' · ')
+      if (cancelled) return null
+      if (!navigator.onLine) { status = 'You appear to be offline. Waiting for a connection…'; while (!navigator.onLine && !cancelled) await sleep(1000); continue }
+      if (attempt >= waits.length) return null
+      gap = Math.min(3000, gap + 400) // slow down for the rest of the run
+      status = `The place search isn't answering. Waiting ${waits[attempt] / 1000}s and retrying…`
+      await sleep(waits[attempt])
+      status = ''
     }
   }
 
@@ -156,16 +179,22 @@
     <p class="meta">Next, each place is looked up on the map (free OpenStreetMap search) to find its location. You'll review the matches before anything is saved.</p>
     {#if error}<p class="err">{error}</p>{/if}
     <button class="primary" disabled={!usable.length} onclick={lookup}>Look up locations</button>
+    <button class="plain" disabled={checking} onclick={runCheck}>{checking ? 'Checking…' : 'Test the place search first'}</button>
+    {#if checks}
+      <ul class="checks">{#each checks as c}<li class:bad={!c.ok}>{c.ok ? '✓' : '✗'} {c.service}: {c.detail}</li>{/each}</ul>
+    {/if}
 
   {:else if stage === 'looking'}
     <p>Looking up places… {progress} / {lookups.length}</p>
     <progress value={progress} max={lookups.length}></progress>
     {#if status}<p class="meta">{status}</p>{/if}
+    {#if lastError && status}<p class="meta small">Last error: {lastError}</p>{/if}
     <p class="meta">About one place per second, to stay within the free search service's limits. Keep this screen open.</p>
     <button onclick={() => (cancelled = true)}>Stop and review what's found</button>
 
   {:else if stage === 'review'}
     {#if error}<p class="err">{error}</p>{/if}
+    {#if lastError && lookups.some((l) => l.failed)}<p class="meta small">Last error: {lastError}</p>{/if}
     {#if lookups.some((l) => l.failed || !l.done)}
       <p class="err">{lookups.filter((l) => l.failed || !l.done).length} places couldn't be looked up yet.</p>
       <button onclick={retryFailed}>Retry failed lookups</button>
@@ -209,6 +238,9 @@
   .rev label { display: grid; grid-template-columns: auto 1fr; column-gap: 0.5rem; align-items: start; }
   .n { font-weight: 600; font-size: 0.95rem; } .m { grid-column: 2; font-size: 0.8rem; opacity: 0.7; }
   .no .m { color: #ef4444; opacity: 0.9; }
+  .plain { width: 100%; margin-top: 0.6rem; }
+  .checks { list-style: none; padding: 0; margin: 0.6rem 0; font-size: 0.85rem; } .checks .bad { color: #ef4444; }
+  .small { font-size: 0.75rem; word-break: break-word; }
   .ok { color: #16a34a; } .err { color: #ef4444; }
   details { margin: 0.5rem 0; font-size: 0.85rem; }
 </style>

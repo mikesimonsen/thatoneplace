@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { categoryFromTags, haversineM, parseOverpass, parsePhoton, photonLabel } from './osm'
+import { categoryFromTags, haversineM, parseNominatim, parseOverpass, parsePhoton, photonLabel } from './osm'
 import { localInputToIso, parseCompanions } from './visits'
 
 describe('categoryFromTags', () => {
@@ -57,4 +57,11 @@ describe('helpers', () => {
 test('photonLabel joins distinct parts', () => {
   expect(photonLabel({ name: 'Canela', street: 'Market Street', housenumber: '2272', city: 'San Francisco', country: 'United States' })).toBe('Canela, 2272 Market Street, San Francisco, United States')
   expect(photonLabel({ name: 'Paris', city: 'Paris', country: 'France' })).toBe('Paris, France')
+})
+
+test('parseNominatim maps a venue result', () => {
+  const r = parseNominatim([{ lat: '37.7', lon: '-122.4', name: 'Zuni Café', class: 'amenity', type: 'restaurant', osm_type: 'node', osm_id: 5,
+    address: { house_number: '1658', road: 'Market Street', city: 'San Francisco', country: 'United States' } }, { lat: '1', lon: '2' }])
+  expect(r).toHaveLength(1)
+  expect(r[0]).toMatchObject({ name: 'Zuni Café', lat: 37.7, lng: -122.4, category: 'restaurant', osmKey: 'amenity', osmId: 'node/5', city: 'San Francisco', address: '1658 Market Street' })
 })

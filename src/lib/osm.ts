@@ -98,8 +98,10 @@ export async function searchNearby(lat: number, lng: number, radiusM = 150): Pro
 
 export async function searchByName(query: string, near?: { lat: number; lng: number }): Promise<PlaceCandidate[]> {
   const bias = near ? `&lat=${near.lat}&lon=${near.lng}` : ''
-  const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=10${bias}`)
-  if (!res.ok) throw new Error(`Search failed (${res.status})`)
+  let res: Response
+  try { res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=10${bias}`) }
+  catch (e) { throw new Error(`Photon unreachable: ${(e as Error).message}`) }
+  if (!res.ok) throw new Error(`Photon returned ${res.status}`)
   const list = parsePhoton((await res.json()).features ?? [])
   if (near) for (const c of list) c.distanceM = Math.round(haversineM(near.lat, near.lng, c.lat, c.lng))
   return list
@@ -178,4 +180,50 @@ export async function searchAddress(query: string, near?: { lat: number; lng: nu
     address: f.properties.street ? [f.properties.housenumber, f.properties.street].filter(Boolean).join(' ') : undefined,
     city: f.properties.city ?? f.properties.district, country: f.properties.country,
   }))
+}
+
+interface NominatimResult {
+  lat: string; lon: string; name?: string; display_name?: string; class?: string; type?: string; osm_type?: string; osm_id?: number
+  address?: Record<string, string>
+}
+
+export function parseNominatim(results: NominatimResult[]): PlaceCandidate[] {
+  const out: PlaceCandidate[] = []
+  for (const r of results) {
+    const name = r.name || r.display_name?.split(',')[0]?.trim()
+    if (!name) continue
+    const a = r.address ?? {}
+    const tags: Tags = {}
+    if (r.class && r.type) tags[r.class] = r.type
+    out.push({
+      name, lat: Number(r.lat), lng: Number(r.lon),
+      address: a.road ? [a.house_number, a.road].filter(Boolean).join(' ') : undefined,
+      city: a.city ?? a.town ?? a.village ?? a.suburb, country: a.country,
+      category: categoryFromTags(tags), osmKey: r.class,
+      osmId: r.osm_type && r.osm_id ? `${r.osm_type}/${r.osm_id}` : undefined,
+    })
+  }
+  return out
+}
+
+/** Second geocoder (OSM's own Nominatim), used when Photon is unreachable. Keep to ~1 request per second. */
+export async function searchNominatim(query: string): Promise<PlaceCandidate[]> {
+  let res: Response
+  try { res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=jsonv2&addressdetails=1&limit=10`) }
+  catch (e) { throw new Error(`Nominatim unreachable: ${(e as Error).message}`) }
+  if (!res.ok) throw new Error(`Nominatim returned ${res.status}`)
+  return parseNominatim(await res.json())
+}
+
+export interface CheckResult { service: string; ok: boolean; detail: string }
+
+/** Quick connectivity check of the services the importer relies on. */
+export async function checkSearchServices(): Promise<CheckResult[]> {
+  const one = async (service: string, fn: () => Promise<PlaceCandidate[]>): Promise<CheckResult> => {
+    try { const r = await fn(); return { service, ok: true, detail: `${r.length} results` } } catch (e) { return { service, ok: false, detail: (e as Error).message } }
+  }
+  return [
+    await one('Photon (komoot.io)', () => searchByName('Zuni Cafe San Francisco')),
+    await one('Nominatim (openstreetmap.org)', () => searchNominatim('Zuni Cafe San Francisco')),
+  ]
 }
