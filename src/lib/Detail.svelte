@@ -3,6 +3,7 @@
   import { db } from './db'
   import Photo from './Photo.svelte'
   import { resizeImage } from './image'
+  import TagInput from './TagInput.svelte'
   import { deleteVisit, updateVisit, isoToLocalInput, localInputToIso, parseCompanions } from './visits'
   import { CATEGORIES, CATEGORY_LABELS, type Category, type Photo as PhotoT, type Place, type Visit } from './types'
 
@@ -14,6 +15,7 @@
 
   let editing = $state(false)
   let when = $state(''), note = $state(''), companions = $state(''), category = $state<Category>('other')
+  let tags = $state<string[]>([])
   let removed = $state<string[]>([])
   let added = $state<{ blob: Blob; thumb?: Blob; width: number; height: number }[]>([])
 
@@ -34,7 +36,7 @@
   function startEdit() {
     if (!visit || !place) return
     when = isoToLocalInput(visit.visitedAt); note = visit.note ?? ''; companions = visit.companions.join(', ')
-    category = place.category; removed = []; added = []; editing = true
+    category = place.category; tags = [...(place.tags ?? [])]; removed = []; added = []; editing = true
   }
   async function addPhotos(e: Event) {
     const files = (e.currentTarget as HTMLInputElement).files
@@ -42,7 +44,7 @@
     ;(e.currentTarget as HTMLInputElement).value = ''
   }
   async function save() {
-    await updateVisit(id, { visitedAt: localInputToIso(when), note: note.trim(), companions: parseCompanions(companions), category, removePhotoIds: removed, addPhotos: added })
+    await updateVisit(id, { visitedAt: localInputToIso(when), note: note.trim(), companions: parseCompanions(companions), category, tags: [...tags], removePhotoIds: removed, addPhotos: added })
     editing = false
   }
   async function del() {
@@ -57,6 +59,7 @@
     </div>
     <h1>{place.name}</h1>
     <p class="meta">{CATEGORY_LABELS[place.category]}{place.address ? ` · ${place.address}` : ''}{place.city ? ` · ${place.city}` : ''}</p>
+    {#if !editing && place.tags?.length}<p class="tagline">{#each place.tags as t}<span class="chip">{t}</span>{/each}</p>{/if}
 
     {#if !editing}
       <p class="when">{fmt(visit.visitedAt)}</p>
@@ -71,6 +74,7 @@
     {:else}
       <label>When<input type="datetime-local" bind:value={when} /></label>
       <label>Type<select bind:value={category}>{#each CATEGORIES as c}<option value={c}>{CATEGORY_LABELS[c]}</option>{/each}</select></label>
+      <div class="field">Cuisine / tags <TagInput bind:tags /></div>
       <label>Who with<input bind:value={companions} placeholder="Names, comma-separated" /></label>
       <label>Notes<textarea rows="4" bind:value={note}></textarea></label>
       <div class="grid">
@@ -90,6 +94,9 @@
   .bar { display: flex; justify-content: space-between; padding: 0.6rem 0; }
   h1 { margin: 0.2rem 0; font-size: 1.5rem; }
   .meta { opacity: 0.65; margin: 0 0 0.6rem; font-size: 0.9rem; }
+  .tagline { margin: 0 0 0.6rem; display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 2px 10px; border-radius: 999px; background: #f59e0b33; font-size: 0.85rem; }
+  .field { margin-top: 0.9rem; font-size: 0.85rem; }
   .when { font-weight: 600; }
   .note { white-space: pre-wrap; }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0.8rem 0; }

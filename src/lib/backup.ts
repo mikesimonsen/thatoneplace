@@ -21,10 +21,10 @@ const csvCell = (v: unknown) => {
 
 export function toCsv(places: Place[], visits: Visit[]): string {
   const byId = new Map(places.map((p) => [p.id, p]))
-  const head = ['visited_at', 'name', 'category', 'city', 'country', 'address', 'lat', 'lng', 'companions', 'note', 'photos']
+  const head = ['visited_at', 'name', 'category', 'tags', 'city', 'country', 'address', 'lat', 'lng', 'companions', 'note', 'photos']
   const rows = [...visits].sort((a, b) => b.visitedAt.localeCompare(a.visitedAt)).map((v) => {
     const p = byId.get(v.placeId)
-    return [v.visitedAt, p?.name, p?.category, p?.city, p?.country, p?.address, p?.lat, p?.lng, v.companions.join('; '), v.note, v.photoIds.length]
+    return [v.visitedAt, p?.name, p?.category, (p?.tags ?? []).join('; '), p?.city, p?.country, p?.address, p?.lat, p?.lng, v.companions.join('; '), v.note, v.photoIds.length]
   })
   return [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\n') + '\n'
 }
@@ -37,7 +37,7 @@ export function toGeoJson(places: Place[], visits: Visit[]) {
     features: places.filter((p) => !(p.lat === 0 && p.lng === 0)).map((p) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [p.lng, p.lat] },
-      properties: { name: p.name, category: p.category, city: p.city, country: p.country,
+      properties: { name: p.name, category: p.category, tags: p.tags ?? [], city: p.city, country: p.country,
         visits: (byPlace.get(p.id) ?? []).map((v) => v.visitedAt).sort().reverse() },
     })),
   }
@@ -53,7 +53,7 @@ This zip is a complete, portable copy of your place history.
 - \`visits.geojson\` — one point per place, for GIS / mapping tools.
 
 ## data.json
-- Place: id, name, lat, lng, address?, neighborhood?, city?, country?, category, externalIds{osm?,fsq?}, createdAt
+- Place: id, name, lat, lng, address?, neighborhood?, city?, country?, category, tags?[], externalIds{osm?,fsq?}, createdAt
 - Visit: id, placeId, visitedAt (ISO 8601 with UTC offset), note?, companions[], photoIds[], rating?, source, importBatch?, createdAt
 - Photo: id, visitId, file, width, height, takenAt?
 - category is one of: restaurant, cafe, bar_club, hotel, museum, outdoors, attraction, shop, other

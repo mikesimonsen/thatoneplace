@@ -2,6 +2,7 @@
   import { searchNearby, searchByName } from './osm'
   import { addVisit, localInputToIso, nowLocalInput, parseCompanions } from './visits'
   import { resizeImage } from './image'
+  import TagInput from './TagInput.svelte'
   import { CATEGORIES, CATEGORY_LABELS, type Category, type PlaceCandidate } from './types'
 
   let { ondone, oncancel }: { ondone: () => void; oncancel: () => void } = $props()
@@ -18,6 +19,7 @@
   let when = $state(nowLocalInput())
   let note = $state('')
   let companions = $state('')
+  let tags = $state<string[]>([])
   let category = $state<Category>('other')
   let photos = $state<{ blob: Blob; thumb?: Blob; width: number; height: number }[]>([])
   let saving = $state(false)
@@ -46,7 +48,7 @@
     } catch (e) { error = (e as Error).message } finally { loading = false }
   }
 
-  function pick(c: PlaceCandidate) { picked = c; category = c.category; step = 'details' }
+  function pick(c: PlaceCandidate) { picked = c; category = c.category; tags = [...(c.tags ?? [])]; step = 'details' }
 
   function pickManual() {
     const name = manualName.trim() || query.trim()
@@ -66,7 +68,7 @@
     saving = true
     await addVisit({
       place: { ...picked, category }, visitedAt: localInputToIso(when),
-      note: note.trim(), companions: parseCompanions(companions), photos,
+      note: note.trim(), companions: parseCompanions(companions), tags: [...tags], photos,
     })
     ondone()
   }
@@ -105,6 +107,7 @@
         {#each CATEGORIES as c}<option value={c}>{CATEGORY_LABELS[c]}</option>{/each}
       </select>
     </label>
+    <div class="field">Cuisine / tags <TagInput bind:tags /></div>
     <label>Who with<input placeholder="Names, comma-separated" bind:value={companions} /></label>
     <label>Notes<textarea rows="4" placeholder="What you liked, what to order…" bind:value={note}></textarea></label>
     <label>Photos<input type="file" accept="image/*" multiple onchange={addPhotos} /></label>
@@ -120,6 +123,7 @@
   .search { display: flex; gap: 0.5rem; }
   .search input { flex: 1; }
   input, select, textarea, button { font: inherit; padding: 0.6rem; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); background: transparent; color: inherit; box-sizing: border-box; }
+  .field { margin-top: 0.9rem; font-size: 0.85rem; }
   label { display: block; margin-top: 0.9rem; font-size: 0.85rem; opacity: 0.9; }
   label input, label select, label textarea { display: block; width: 100%; margin-top: 4px; font-size: 1rem; }
   .link { border: none; padding: 0.4rem 0; color: #f59e0b; background: none; text-align: left; }

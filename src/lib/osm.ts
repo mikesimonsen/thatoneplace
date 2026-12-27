@@ -1,4 +1,5 @@
 import type { Category, PlaceCandidate } from './types'
+import { tagsFromOsm } from './tags'
 
 type Tags = Record<string, string | undefined>
 
@@ -42,6 +43,7 @@ export function parseOverpass(els: OverpassEl[], lat: number, lng: number): Plac
       address: formatAddress(e.tags!),
       city: e.tags!['addr:city'],
       category: categoryFromTags(e.tags!),
+      tags: tagsFromOsm(e.tags!),
       osmId: `${e.type}/${e.id}`,
       distanceM: Math.round(haversineM(lat, lng, elat, elng)),
     })

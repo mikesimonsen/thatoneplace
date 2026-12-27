@@ -28,12 +28,13 @@ describe('parseOverpass', () => {
     const r = parseOverpass([
       { type: 'node', id: 1, lat: 40.001, lon: -74, tags: { name: 'Far', amenity: 'cafe' } },
       { type: 'node', id: 2, lat: 40, lon: -74, tags: { amenity: 'cafe' } },
-      { type: 'way', id: 3, center: { lat: 40.0001, lon: -74 }, tags: { name: 'Near', amenity: 'bar', 'addr:housenumber': '5', 'addr:street': 'Main St' } },
+      { type: 'way', id: 3, center: { lat: 40.0001, lon: -74 }, tags: { name: 'Near', amenity: 'bar', cuisine: 'pub_food;burger', 'addr:housenumber': '5', 'addr:street': 'Main St' } },
     ], 40, -74)
     expect(r.map((c) => c.name)).toEqual(['Near', 'Far'])
     expect(r[0].osmId).toBe('way/3')
     expect(r[0].address).toBe('5 Main St')
     expect(r[0].category).toBe('bar_club')
+    expect(r[0].tags).toEqual(['pub food', 'burger'])
   })
 })
 

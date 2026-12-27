@@ -76,7 +76,7 @@
       const byKey = new Map($state.snapshot(lookups).map((l) => [l.key, l]))
       const entries: ImportEntry[] = $state.snapshot(usable).map((r) => {
         const l = byKey.get(geoKey(r.name, r.city))
-        return { name: r.name, visitedAt: r.dateIso!, note: r.note, companions: [...r.companions], category: r.category,
+        return { name: r.name, visitedAt: r.dateIso!, note: r.note, companions: [...r.companions], tags: [...r.tags], category: r.category,
           city: r.city, country: r.country, place: l?.use ? l.match : null }
       })
       const res = await importEntries(entries, newBatchId())
@@ -92,7 +92,7 @@
   <div class="bar"><button class="link" onclick={onclose}>‹ Back</button><h2>Import from CSV</h2><span></span></div>
 
   {#if stage === 'pick'}
-    <p class="meta">A CSV with a header row. Columns: <b>name</b>, <b>city</b>, <b>date</b> (required: name and date). Optional: <b>category</b>, <b>note</b>, <b>with</b>, <b>country</b>.<br />
+    <p class="meta">A CSV with a header row. Columns: <b>name</b>, <b>city</b>, <b>date</b> (required: name and date). Optional: <b>category</b>, <b>cuisine</b> (or tags), <b>note</b>, <b>with</b>, <b>country</b>.<br />
       Dates like <code>2019-03-04</code>, <code>3/4/2019</code>, <code>Mar 4, 2019</code>, <code>March 2019</code> or just <code>2019</code>.</p>
     <p class="meta">Everything you import is tagged as one batch, so you can delete the whole batch later from the Data screen.</p>
     <label class="file">Choose CSV file<input type="file" accept=".csv,text/csv,text/plain" onchange={onFile} /></label>

@@ -1,11 +1,13 @@
 import { db, newId } from './db'
 import type { Category, Photo, Place, PlaceCandidate, Visit } from './types'
+import { normTags } from './tags'
 
 export interface NewVisitInput {
   place: PlaceCandidate
   visitedAt: string
   note?: string
   companions: string[]
+  tags?: string[]
   photos: { blob: Blob; thumb?: Blob; width: number; height: number }[]
 }
 
@@ -24,11 +26,15 @@ export async function addVisit(input: NewVisitInput): Promise<Visit> {
   const now = new Date().toISOString()
   return db.transaction('rw', db.places, db.visits, db.photos, async () => {
     let place = await findExistingPlace(input.place)
-    if (!place) {
+    const tags = normTags(input.tags ?? input.place.tags)
+    if (place) {
+      const merged = normTags([...(place.tags ?? []), ...tags])
+      if (merged.length !== (place.tags ?? []).length) { await db.places.update(place.id, { tags: merged }); place = { ...place, tags: merged } }
+    } else {
       place = {
         id: newId(), name: input.place.name, lat: input.place.lat, lng: input.place.lng,
         address: input.place.address, city: input.place.city, country: input.place.country,
-        category: input.place.category, externalIds: { osm: input.place.osmId }, createdAt: now,
+        category: input.place.category, tags, externalIds: { osm: input.place.osmId }, createdAt: now,
       }
       await db.places.add(place)
     }
@@ -50,7 +56,7 @@ export async function addVisit(input: NewVisitInput): Promise<Visit> {
 
 export async function updateVisit(
   id: string,
-  patch: { visitedAt: string; note?: string; companions: string[]; category: Category; removePhotoIds: string[]; addPhotos: { blob: Blob; thumb?: Blob; width: number; height: number }[] },
+  patch: { visitedAt: string; note?: string; companions: string[]; category: Category; tags: string[]; removePhotoIds: string[]; addPhotos: { blob: Blob; thumb?: Blob; width: number; height: number }[] },
 ) {
   await db.transaction('rw', db.places, db.visits, db.photos, async () => {
     const v = await db.visits.get(id)
@@ -63,7 +69,7 @@ export async function updateVisit(
       keep.push(photo.id)
     }
     await db.visits.update(id, { visitedAt: patch.visitedAt, note: patch.note || undefined, companions: patch.companions, photoIds: keep })
-    await db.places.update(v.placeId, { category: patch.category })
+    await db.places.update(v.placeId, { category: patch.category, tags: normTags(patch.tags) })
   })
 }
 

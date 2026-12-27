@@ -36,7 +36,7 @@
           <span class="text">
             <span class="name">{p?.name ?? 'Unknown place'}</span>
             <span class="meta">
-              {fmt(v.visitedAt)} · {p ? CATEGORY_LABELS[p.category] : ''}{p?.city ? ` · ${p.city}` : ''}
+              {fmt(v.visitedAt)} · {p ? CATEGORY_LABELS[p.category] : ''}{p?.tags?.length ? ` (${p.tags.slice(0, 2).join(', ')})` : ''}{p?.city ? ` · ${p.city}` : ''}
             </span>
             {#if v.companions.length}<span class="with">with {v.companions.join(', ')}</span>{/if}
             {#if v.note}<span class="note">{v.note}</span>{/if}

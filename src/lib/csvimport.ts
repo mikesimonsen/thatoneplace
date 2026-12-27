@@ -29,6 +29,7 @@ const HEADER_ALIASES: Record<string, string[]> = {
   country: ['country'],
   date: ['date', 'when', 'visited', 'visited at', 'visited_at', 'checkin date', 'check-in date', 'created at', 'time'],
   category: ['category', 'type'],
+  tags: ['tags', 'cuisine', 'tag', 'food', 'diet'],
   note: ['note', 'notes', 'shout', 'comment', 'comments'],
   companions: ['with', 'companions', 'who', 'who with'],
 }
@@ -124,6 +125,7 @@ export interface CsvRow {
   category?: Category
   note: string
   companions: string[]
+  tags: string[]
 }
 
 export interface ParsedCsv { rows: CsvRow[]; problems: string[] }
@@ -145,6 +147,7 @@ export function parseVisitsCsv(text: string): ParsedCsv {
       line: i + 2, name, city: get(r, 'city'), country: get(r, 'country'),
       dateIso: d?.iso ?? null, datePrecision: d?.precision, category: parseCategory(get(r, 'category')),
       note: get(r, 'note'), companions: get(r, 'companions').split(/[;,]/).map((x) => x.trim()).filter(Boolean),
+      tags: get(r, 'tags').split(/[;,]/).map((x) => x.trim()).filter(Boolean),
     })
   })
   return { rows, problems }

@@ -41,7 +41,7 @@
         <li>
           <button onclick={() => onopen(h.visitId)}>
             <span class="name">{h.name}</span>
-            <span class="meta">{CATEGORY_LABELS[h.category]}{h.city ? ` · ${h.city}` : ''} · {fmt(h.bestDate)}{h.count > 1 ? ` · ${h.count} visits` : ''}</span>
+            <span class="meta">{CATEGORY_LABELS[h.category]}{h.tags.length ? ` (${h.tags.slice(0, 3).join(', ')})` : ''}{h.city ? ` · ${h.city}` : ''} · {fmt(h.bestDate)}{h.count > 1 ? ` · ${h.count} visits` : ''}</span>
             {#if h.companions.length}<span class="with">with {h.companions.join(', ')}</span>{/if}
             {#if h.note}<span class="note">{h.note}</span>{/if}
           </button>

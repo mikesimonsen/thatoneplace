@@ -147,6 +147,7 @@ export interface SearchHit {
   name: string
   city?: string
   category: Category
+  tags: string[]
   count: number
   bestDate: string
   note?: string
@@ -154,7 +155,7 @@ export interface SearchHit {
   score: number
 }
 
-const W = { name: 5, companions: 4, place: 3, category: 2, note: 2, address: 1.5 }
+const W = { name: 5, tags: 4.5, companions: 4, place: 3, category: 2, note: 2, address: 1.5 }
 
 interface Fields { words: string[]; norm: string }
 const mk = (s: string | undefined): Fields => { const n = norm(s ?? ''); return { words: n ? n.split(' ') : [], norm: n } }
@@ -179,6 +180,7 @@ export function search(q: string, places: Place[], visits: Visit[], now = new Da
     const placeF = mk([p.city, p.neighborhood, p.country].filter(Boolean).join(' '))
     const addr = mk(p.address)
     const cat = mk(CATEGORY_LABELS[p.category])
+    const tagF = mk((p.tags ?? []).join(' '))
 
     let best: { v: Visit; score: number } | null = null
     for (const v of vs) {
@@ -187,7 +189,7 @@ export function search(q: string, places: Place[], visits: Visit[], now = new Da
       let score = 0, matched = 0
       for (const t of parsed.terms) {
         const parts = [
-          termMatch(t, name.words, name.norm) * W.name, termMatch(t, comp.words, comp.norm) * W.companions,
+          termMatch(t, name.words, name.norm) * W.name, termMatch(t, tagF.words, tagF.norm) * W.tags, termMatch(t, comp.words, comp.norm) * W.companions,
           termMatch(t, placeF.words, placeF.norm) * W.place, termMatch(t, cat.words, cat.norm) * W.category,
           termMatch(t, note.words, note.norm) * W.note, termMatch(t, addr.words, addr.norm) * W.address,
         ]
@@ -210,7 +212,7 @@ export function search(q: string, places: Place[], visits: Visit[], now = new Da
     }
     if (best) {
       hits.push({
-        placeId: p.id, visitId: best.v.id, name: p.name, city: p.city ?? p.neighborhood, category: p.category,
+        placeId: p.id, visitId: best.v.id, name: p.name, city: p.city ?? p.neighborhood, category: p.category, tags: p.tags ?? [],
         count: vs.length, bestDate: best.v.visitedAt, note: best.v.note, companions: best.v.companions, score: best.score,
       })
     }

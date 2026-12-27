@@ -16,6 +16,7 @@ export interface Place {
   city?: string
   country?: string
   category: Category
+  tags?: string[] // cuisine / diet / free-form, lowercase
   externalIds: { osm?: string; fsq?: string }
   createdAt: string
 }
@@ -52,6 +53,7 @@ export interface PlaceCandidate {
   city?: string
   country?: string
   category: Category
+  tags?: string[]
   osmId?: string
   distanceM?: number
 }

@@ -12,13 +12,15 @@ const places = [
   place('a', 'Zuni Café', { city: 'San Francisco', category: 'restaurant' }),
   place('b', 'Blue Bottle Coffee', { city: 'Oakland', category: 'cafe' }),
   place('c', 'Hotel Chelsea', { city: 'New York', neighborhood: 'Chelsea', category: 'hotel' }),
-  place('d', 'Tartine', { city: 'San Francisco', category: 'cafe' }),
+  place('d', 'Tartine', { city: 'San Francisco', category: 'cafe', tags: ['bakery', 'vegetarian'] }),
+  place('e', 'Trattoria Roma', { city: 'Boston', tags: ['italian', 'pizza'] }),
 ]
 const visits = [
   visit('1', 'a', '2018-06-10T19:00:00-07:00', { note: 'amazing roast chicken and bread salad', companions: ['Dana'] }),
   visit('2', 'b', '2023-03-02T09:00:00-08:00', { note: 'worked here all morning' }),
   visit('3', 'c', '2015-08-15T20:00:00-04:00', { companions: ['Priya', 'Sam'] }),
   visit('4', 'd', '2019-12-20T10:00:00-08:00'),
+  visit('5', 'e', '2014-04-04T20:00:00-04:00'),
 ]
 const names = (q: string) => search(q, places, visits, NOW).hits.map((h) => h.name)
 
@@ -64,4 +66,10 @@ test('date-only search filters; dates with terms only boost', () => {
 test('nothing matched → empty', () => {
   expect(names('xylophone')).toEqual([])
   expect(names('   ')).toEqual([])
+})
+
+test('searches cuisine / diet tags', () => {
+  expect(names('italian')[0]).toBe('Trattoria Roma')
+  expect(names('vegetarian')[0]).toBe('Tartine')
+  expect(names('italian dinner boston')[0]).toBe('Trattoria Roma')
 })

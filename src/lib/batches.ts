@@ -1,4 +1,5 @@
 import { db, newId } from './db'
+import { normTags } from './tags'
 import type { Category, Place, PlaceCandidate, Visit } from './types'
 
 export interface ImportEntry {
@@ -7,6 +8,7 @@ export interface ImportEntry {
   note?: string
   companions: string[]
   category?: Category
+  tags?: string[]
   /** Geocoded match, or null to import without a map location. */
   place: PlaceCandidate | null
   city?: string
@@ -34,10 +36,12 @@ export async function importEntries(entries: ImportEntry[], batchId: string, sou
       if (!place) {
         const np: Place = {
           id: newId(), name, lat, lng, address: c?.address, city: e.city || c?.city, country: e.country || c?.country,
-          category: e.category ?? c?.category ?? 'other', externalIds: { osm: c?.osmId }, createdAt: now,
+          category: e.category ?? c?.category ?? 'other', tags: normTags([...(c?.tags ?? []), ...(e.tags ?? [])]), externalIds: { osm: c?.osmId }, createdAt: now,
         }
         await db.places.add(np); places.push(np); place = np; result.newPlaces++
       }
+      const extra = normTags([...(place.tags ?? []), ...(e.tags ?? [])])
+      if (extra.length !== (place.tags ?? []).length) { await db.places.update(place.id, { tags: extra }); place.tags = extra }
       const key = `${place.id}|${e.visitedAt.slice(0, 10)}`
       if (seen.has(key)) { result.duplicates++; continue }
       seen.add(key)
