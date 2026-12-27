@@ -1,14 +1,15 @@
 import { db } from './db'
 
-export interface Area { city?: string; neighborhood?: string; country?: string }
+export interface Area { city?: string; neighborhood?: string; country?: string; address?: string }
 
-interface ReverseFeature { properties: { city?: string; locality?: string; county?: string; district?: string; suburb?: string; country?: string } }
+interface ReverseFeature { properties: { street?: string; housenumber?: string; city?: string; locality?: string; county?: string; district?: string; suburb?: string; country?: string } }
 
 export function parseReverse(features: ReverseFeature[]): Area {
   const p = features[0]?.properties
   if (!p) return {}
   const city = p.city ?? p.locality ?? p.county
-  return { city, neighborhood: p.district ?? p.suburb ?? (p.city && p.locality && p.locality !== p.city ? p.locality : undefined), country: p.country }
+  const address = p.street ? [p.housenumber, p.street].filter(Boolean).join(' ') : undefined
+  return { address, city, neighborhood: p.district ?? p.suburb ?? (p.city && p.locality && p.locality !== p.city ? p.locality : undefined), country: p.country }
 }
 
 export async function reverseGeocode(lat: number, lng: number): Promise<Area> {

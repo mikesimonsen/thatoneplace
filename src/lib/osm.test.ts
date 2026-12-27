@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { categoryFromTags, haversineM, parseOverpass, parsePhoton } from './osm'
+import { categoryFromTags, haversineM, parseOverpass, parsePhoton, photonLabel } from './osm'
 import { localInputToIso, parseCompanions } from './visits'
 
 describe('categoryFromTags', () => {
@@ -52,4 +52,9 @@ describe('helpers', () => {
     expect(iso.startsWith('2025-03-04T19:30:00')).toBe(true)
     expect(iso).toMatch(/[+-]\d\d:\d\d$/)
   })
+})
+
+test('photonLabel joins distinct parts', () => {
+  expect(photonLabel({ name: 'Canela', street: 'Market Street', housenumber: '2272', city: 'San Francisco', country: 'United States' })).toBe('Canela, 2272 Market Street, San Francisco, United States')
+  expect(photonLabel({ name: 'Paris', city: 'Paris', country: 'France' })).toBe('Paris, France')
 })

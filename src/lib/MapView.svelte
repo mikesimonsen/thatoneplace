@@ -1,10 +1,5 @@
 <script lang="ts">
-  import * as maplibregl from 'maplibre-gl'
-  import 'maplibre-gl/dist/maplibre-gl.css'
-  import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-
-  // Vite's bundling breaks MapLibre's default worker lookup; point at the file explicitly.
-  maplibregl.setWorkerUrl(workerUrl)
+  import { maplibregl, MAP_STYLE } from './maplib'
   import { liveQuery } from 'dexie'
   import { db } from './db'
   import Photo from './Photo.svelte'
@@ -62,7 +57,7 @@
 
   $effect(() => {
     map = new maplibregl.Map({
-      container: el, style: 'https://tiles.openfreemap.org/styles/liberty',
+      container: el, style: MAP_STYLE,
       center: [0, 20], zoom: 1.5, attributionControl: { compact: true },
     })
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')

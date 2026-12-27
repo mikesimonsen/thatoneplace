@@ -152,3 +152,29 @@ export async function searchPhoton(query: string, center?: { lat: number; lng: n
   if (center) for (const c of list) c.distanceM = Math.round(haversineM(center.lat, center.lng, c.lat, c.lng))
   return list
 }
+
+export interface AddressHit { label: string; name?: string; lat: number; lng: number; address?: string; city?: string; country?: string }
+
+interface PhotonProps { name?: string; street?: string; housenumber?: string; district?: string; city?: string; state?: string; country?: string; osm_key?: string }
+
+export function photonLabel(p: PhotonProps): string {
+  const street = p.street ? [p.housenumber, p.street].filter(Boolean).join(' ') : undefined
+  const parts = [p.name, street, p.city ?? p.district ?? p.state, p.country]
+  const out: string[] = []
+  for (const x of parts) if (x && !out.includes(x)) out.push(x)
+  return out.join(', ')
+}
+
+/** General place/address search (streets, addresses, businesses, neighborhoods), biased toward a point. */
+export async function searchAddress(query: string, near?: { lat: number; lng: number }): Promise<AddressHit[]> {
+  const bias = near ? `&lat=${near.lat}&lon=${near.lng}` : ''
+  const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=6${bias}`)
+  if (!res.ok) throw new Error(`Search failed (${res.status})`)
+  const feats: { geometry: { coordinates: [number, number] }; properties: PhotonProps }[] = (await res.json()).features ?? []
+  return feats.map((f) => ({
+    label: photonLabel(f.properties), name: f.properties.osm_key && POI_KEYS.has(f.properties.osm_key) ? f.properties.name : undefined,
+    lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0],
+    address: f.properties.street ? [f.properties.housenumber, f.properties.street].filter(Boolean).join(' ') : undefined,
+    city: f.properties.city ?? f.properties.district, country: f.properties.country,
+  }))
+}

@@ -6,11 +6,12 @@
   import { addVisit, localInputToIso, nowLocalInput, parseCompanions } from './visits'
   import { resizeImage } from './image'
   import TagInput from './TagInput.svelte'
+  import PlacePicker from './PlacePicker.svelte'
   import { CATEGORIES, CATEGORY_LABELS, type Category, type PlaceCandidate } from './types'
 
   let { ondone, oncancel }: { ondone: () => void; oncancel: () => void } = $props()
 
-  let step = $state<'pick' | 'details'>('pick')
+  let step = $state<'pick' | 'manual' | 'details'>('pick')
   let here = $state<{ lat: number; lng: number } | null>(null)
   let nearby = $state<PlaceCandidate[]>([])
   let remote = $state<PlaceCandidate[]>([])
@@ -24,7 +25,6 @@
   let timer: ReturnType<typeof setTimeout> | undefined
 
   let picked = $state<PlaceCandidate | null>(null)
-  let manualName = $state('')
   let when = $state(nowLocalInput())
   let note = $state('')
   let companions = $state('')
@@ -108,12 +108,6 @@
     return () => clearTimeout(timer)
   })
 
-  function pickManual() {
-    const name = manualName.trim() || query.trim()
-    if (!name) { error = 'Type a name first.'; return }
-    pick({ name, lat: here?.lat ?? 0, lng: here?.lng ?? 0, category: 'other' })
-  }
-
   function pick(c: PlaceCandidate) { picked = c; category = c.category; tags = [...(c.tags ?? [])]; step = 'details' }
 
   async function addPhotos(e: Event) {
@@ -170,11 +164,12 @@
         <ul>{#each remoteShown as c}{@render row(c)}{/each}</ul>
       {/if}
     {/if}
-    <div class="manual">
-      <p class="hint">Not listed?</p>
-      <input placeholder="Place name" bind:value={manualName} />
-      <button onclick={pickManual}>Add manually{here ? ' (at my location)' : ''}</button>
-    </div>
+    <button class="addown" onclick={() => (step = 'manual')}>
+      <b>Can't find it? Add it yourself</b>
+      <span>Pick the spot on a map or search an address</span>
+    </button>
+  {:else if step === 'manual'}
+    <PlacePicker initialName={query.trim()} start={here ?? center} onconfirm={(c) => pick(c)} oncancel={() => (step = 'pick')} />
   {:else if picked}
     <div class="bar"><button class="link" onclick={() => (step = 'pick')}>Back</button><h2>{picked.name}</h2><span></span></div>
     <label>When<input type="datetime-local" bind:value={when} /></label>
@@ -211,6 +206,7 @@
   .name { display: block; font-weight: 600; }
   .meta { display: block; font-size: 0.85rem; opacity: 0.65; }
   .hint { font-size: 0.9rem; opacity: 0.7; } .err { color: #ef4444; opacity: 1; }
-  .manual { margin-top: 1.5rem; display: grid; gap: 0.5rem; }
+  .addown { all: unset; display: block; box-sizing: border-box; width: 100%; margin-top: 1.4rem; padding: 0.9rem 1rem; border: 1px dashed color-mix(in srgb, currentColor 35%, transparent); border-radius: 10px; cursor: pointer; }
+  .addown span { display: block; font-size: 0.85rem; opacity: 0.65; margin-top: 2px; }
   .primary { width: 100%; margin-top: 1.4rem; background: #f59e0b; color: #1f2937; font-weight: 700; border: none; }
 </style>
