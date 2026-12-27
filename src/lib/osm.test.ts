@@ -1,0 +1,50 @@
+import { describe, expect, test } from 'vitest'
+import { categoryFromTags, haversineM, parseOverpass, parsePhoton } from './osm'
+import { localInputToIso, parseCompanions } from './visits'
+
+describe('categoryFromTags', () => {
+  test('maps common tags', () => {
+    expect(categoryFromTags({ amenity: 'restaurant' })).toBe('restaurant')
+    expect(categoryFromTags({ amenity: 'pub' })).toBe('bar_club')
+    expect(categoryFromTags({ tourism: 'hotel' })).toBe('hotel')
+    expect(categoryFromTags({ tourism: 'museum' })).toBe('museum')
+    expect(categoryFromTags({ shop: 'books' })).toBe('shop')
+    expect(categoryFromTags({ foo: 'bar' })).toBe('other')
+  })
+})
+
+describe('haversineM', () => {
+  test('about 111km per degree latitude', () => {
+    expect(Math.round(haversineM(0, 0, 1, 0) / 1000)).toBe(111)
+  })
+})
+
+describe('parseOverpass', () => {
+  test('drops unnamed, sorts by distance, uses center for ways', () => {
+    const r = parseOverpass([
+      { type: 'node', id: 1, lat: 40.001, lon: -74, tags: { name: 'Far', amenity: 'cafe' } },
+      { type: 'node', id: 2, lat: 40, lon: -74, tags: { amenity: 'cafe' } },
+      { type: 'way', id: 3, center: { lat: 40.0001, lon: -74 }, tags: { name: 'Near', amenity: 'bar', 'addr:housenumber': '5', 'addr:street': 'Main St' } },
+    ], 40, -74)
+    expect(r.map((c) => c.name)).toEqual(['Near', 'Far'])
+    expect(r[0].osmId).toBe('way/3')
+    expect(r[0].address).toBe('5 Main St')
+    expect(r[0].category).toBe('bar_club')
+  })
+})
+
+describe('parsePhoton', () => {
+  test('maps feature', () => {
+    const r = parsePhoton([{ geometry: { coordinates: [-74, 40.7] }, properties: { name: 'Joe', osm_type: 'N', osm_id: 9, osm_key: 'amenity', osm_value: 'restaurant', city: 'NYC' } }])
+    expect(r[0]).toMatchObject({ name: 'Joe', lat: 40.7, lng: -74, category: 'restaurant', osmId: 'node/9', city: 'NYC' })
+  })
+})
+
+describe('helpers', () => {
+  test('parseCompanions', () => expect(parseCompanions(' Ann, ,Bob ')).toEqual(['Ann', 'Bob']))
+  test('localInputToIso keeps wall-clock time and adds an offset', () => {
+    const iso = localInputToIso('2025-03-04T19:30')
+    expect(iso.startsWith('2025-03-04T19:30:00')).toBe(true)
+    expect(iso).toMatch(/[+-]\d\d:\d\d$/)
+  })
+})
