@@ -8,11 +8,12 @@
   import Welcome from './lib/Welcome.svelte'
   import { enrichPlaces } from './lib/geo'
   import ImportCsv from './lib/ImportCsv.svelte'
+  import Feedback from './lib/Feedback.svelte'
   import { db, requestPersistence } from './lib/db'
 
   type Tab = 'list' | 'map'
   let tab = $state<Tab>('list')
-  let view = $state<{ name: 'tabs' } | { name: 'checkin' } | { name: 'detail'; id: string } | { name: 'data' } | { name: 'csv' } | { name: 'search' }>({ name: 'tabs' })
+  let view = $state<{ name: 'tabs' } | { name: 'checkin' } | { name: 'detail'; id: string } | { name: 'data' } | { name: 'csv' } | { name: 'search' } | { name: 'feedback' }>({ name: 'tabs' })
   const standalone = (navigator as unknown as { standalone?: boolean }).standalone === true
     || matchMedia('(display-mode: standalone)').matches
   const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent)
@@ -57,9 +58,11 @@
   {:else if view.name === 'search'}
     <Search onopen={(id) => (view = { name: 'detail', id })} onclose={() => (view = { name: 'tabs' })} />
   {:else if view.name === 'data'}
-    <Data onwelcome={() => (showWelcome = true)} onclose={() => (view = { name: 'tabs' })} onimportcsv={() => (view = { name: 'csv' })} />
+    <Data onwelcome={() => (showWelcome = true)} onclose={() => (view = { name: 'tabs' })} onimportcsv={() => (view = { name: 'csv' })} onfeedback={() => (view = { name: 'feedback' })} />
   {:else if view.name === 'csv'}
     <ImportCsv onclose={() => (view = { name: 'data' })} />
+  {:else if view.name === 'feedback'}
+    <Feedback onclose={() => (view = { name: 'data' })} />
   {:else}
     <Detail id={view.id} onclose={() => (view = { name: 'tabs' })} />
   {/if}

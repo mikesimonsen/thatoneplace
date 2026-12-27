@@ -8,6 +8,7 @@
   import { resizeImage } from './image'
   import TagInput from './TagInput.svelte'
   import PlacePicker from './PlacePicker.svelte'
+  import { ping } from './usage'
   import { CATEGORIES, CATEGORY_LABELS, type Category, type PlaceCandidate } from './types'
 
   let { ondone, oncancel }: { ondone: () => void; oncancel: () => void } = $props()
@@ -26,6 +27,7 @@
   let timer: ReturnType<typeof setTimeout> | undefined
 
   let picked = $state<PlaceCandidate | null>(null)
+  let addedManually = false
   let when = $state(nowLocalInput())
   let note = $state('')
   let companions = $state('')
@@ -130,6 +132,7 @@
       place: { ...picked, category }, visitedAt: localInputToIso(when),
       note: note.trim(), companions: parseCompanions(companions), tags: [...tags], photos,
     })
+    ping(addedManually ? 'manual_add' : 'checkin')
     ondone()
   }
 
@@ -175,7 +178,7 @@
       <span>Pick the spot on a map or search an address</span>
     </button>
   {:else if step === 'manual'}
-    <PlacePicker initialName={query.trim()} start={here ?? center} onconfirm={(c) => pick(c)} oncancel={() => (step = 'pick')} />
+    <PlacePicker initialName={query.trim()} start={here ?? center} onconfirm={(c) => { addedManually = true; pick(c) }} oncancel={() => (step = 'pick')} />
   {:else if picked}
     <div class="bar"><button class="link" onclick={() => (step = 'pick')}>Back</button><h2>{picked.name}</h2><span></span></div>
     <label>When<input type="datetime-local" bind:value={when} /></label>

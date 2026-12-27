@@ -3,10 +3,11 @@
   import { db } from './db'
   import { listBatches, deleteBatch, type BatchInfo } from './batches'
   import { shareApp } from './share'
+  import { counterAvailable, getUsageOptIn, setUsageOptIn } from './usage'
   import { clearFsqKey, getFsqKey, setFsqKey, testFsqKey } from './fsq'
   import { buildExport, deliver, exportFilename, getLastExport, importFile, markExported, ImportError } from './backup'
 
-  let { onclose, onimportcsv, onwelcome }: { onclose: () => void; onimportcsv: () => void; onwelcome: () => void } = $props()
+  let { onclose, onimportcsv, onwelcome, onfeedback }: { onclose: () => void; onimportcsv: () => void; onwelcome: () => void; onfeedback: () => void } = $props()
   let batches = $state<BatchInfo[]>([])
   let counts = $state({ places: 0, visits: 0, photos: 0 })
   let usage = $state<string>('')
@@ -23,6 +24,9 @@
     navigator.storage?.persisted?.().then((p) => (persisted = p))
     return () => sub.unsubscribe()
   })
+
+  const showCounter = counterAvailable()
+  let shareUsage = $state(getUsageOptIn())
 
   let fsqSaved = $state(!!getFsqKey())
   let fsqDraft = $state('')
@@ -130,8 +134,18 @@
   <p class="meta">Send a friend the link and how to add it to their Home Screen. They get their own private copy; nothing of yours is shared.</p>
   <button class="wide" onclick={doShare}>Share this app…</button>
 
+  <h3>Feedback</h3>
+  <p class="meta">Found a bug or want a feature?</p>
+  <button class="wide" onclick={onfeedback}>Send feedback…</button>
+
+  {#if showCounter}
+    <h3>Usage count</h3>
+    <p class="meta">This app has a counter so its maker knows how many people use it. Only the count is measured: a check-in or a manual add, nothing about where, when or who.</p>
+    <label class="chk"><input type="checkbox" bind:checked={shareUsage} onchange={() => setUsageOptIn(shareUsage)} /> Share app usage counts</label>
+  {/if}
+
   <h3>About</h3>
-  <p class="meta">Everything is stored on this device. Nothing is uploaded, and there are no accounts.</p>
+  <p class="meta">Everything is stored on this device. Nothing is uploaded, and there are no accounts. The only exceptions are the optional usage count and any feedback you choose to send.</p>
   <button class="wide" onclick={onwelcome}>How this works</button>
 
   {#if message}<p class="ok">{message}</p>{/if}
@@ -153,6 +167,7 @@
   .batches { list-style: none; padding: 0; margin: 0.4rem 0; }
   .batches li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.6rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); font-size: 0.9rem; }
   .del { color: #ef4444; border-color: #ef444455; padding: 0.4rem 0.6rem; font-size: 0.85rem; white-space: nowrap; }
+  .chk { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.6rem; }
   .opt { font-size: 0.7rem; font-weight: 400; opacity: 0.6; margin-left: 6px; }
   .keyin { width: 100%; box-sizing: border-box; font: inherit; padding: 0.7rem; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); background: transparent; color: inherit; margin-bottom: 0.5rem; }
   .row { display: flex; gap: 0.5rem; } .row button { flex: 1; }
