@@ -2,6 +2,7 @@
   import { liveQuery } from 'dexie'
   import { db } from './db'
   import { listBatches, deleteBatch, type BatchInfo } from './batches'
+  import { shareApp } from './share'
   import { buildExport, deliver, exportFilename, getLastExport, importFile, markExported, ImportError } from './backup'
 
   let { onclose, onimportcsv }: { onclose: () => void; onimportcsv: () => void } = $props()
@@ -43,6 +44,14 @@
     if (!confirm(`Delete all ${b.count} check-ins from this import? Check-ins you added yourself are not affected. This cannot be undone.`)) return
     const n = await deleteBatch(b.id)
     message = `Deleted ${n} imported check-ins.`; error = ''
+  }
+
+  async function doShare() {
+    error = ''
+    try {
+      const r = await shareApp()
+      if (r === 'copied') message = 'Message copied. Paste it into a text to your friend.'
+    } catch (e) { error = `Couldn't share: ${(e as Error).message}` }
   }
 
   async function doImport(e: Event) {
@@ -91,6 +100,10 @@
       {/each}
     </ul>
   {/if}
+
+  <h3>Share this app</h3>
+  <p class="meta">Send a friend the link and how to add it to their Home Screen. They get their own private copy; nothing of yours is shared.</p>
+  <button class="wide" onclick={doShare}>Share this app…</button>
 
   {#if message}<p class="ok">{message}</p>{/if}
   {#if error}<p class="err">{error}</p>{/if}
