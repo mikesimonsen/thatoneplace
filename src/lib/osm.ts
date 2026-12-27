@@ -73,6 +73,7 @@ export function parsePhoton(features: PhotonFeature[], poiOnly = false): PlaceCa
       address: [p.housenumber, p.street].filter(Boolean).join(' ') || undefined,
       city: p.city, country: p.country,
       category: categoryFromTags(tags),
+      osmKey: p.osm_key,
       osmId: p.osm_type && p.osm_id ? `${p.osm_type === 'N' ? 'node' : p.osm_type === 'W' ? 'way' : 'relation'}/${p.osm_id}` : undefined,
     })
   }

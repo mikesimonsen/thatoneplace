@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { parseVisitsCsv, nameSimilarity, geoKey, newBatchId, MATCH_THRESHOLD, type CsvRow } from './csvimport'
+  import { parseVisitsCsv, geoKey, newBatchId, type CsvRow } from './csvimport'
+  import { choose, cityAnchors, cityKeyOf, isAcceptable, nameVariants, scoreCandidates, type Scored } from './placematch'
   import { searchByName } from './osm'
   import { importEntries, type ImportEntry } from './batches'
   import type { PlaceCandidate } from './types'
 
   let { onclose }: { onclose: () => void } = $props()
 
-  interface Lookup { key: string; name: string; city: string; country: string; match: PlaceCandidate | null; score: number; use: boolean; failed?: boolean; done?: boolean; count: number }
+  interface Lookup { key: string; name: string; city: string; country: string; all: Scored[]; note?: string; match: PlaceCandidate | null; score: number; use: boolean; failed?: boolean; done?: boolean; count: number }
 
   let stage = $state<'pick' | 'ready' | 'looking' | 'review' | 'done'>('pick')
   let rows = $state<CsvRow[]>([])
@@ -37,31 +38,50 @@
 
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-  /** Look up one place, retrying with growing pauses. The search service throttles bursts and (via CORS) just looks like a network error. */
-  async function lookupOne(l: Lookup): Promise<boolean> {
-    const query = `${l.name} ${l.city} ${l.country}`.replace(/\s+/g, ' ').trim()
+  /** One network search, retrying with growing pauses. The search service throttles bursts and (via CORS) that just looks like a network error. */
+  async function searchWithRetry(query: string): Promise<PlaceCandidate[] | null> {
     const waits = [2000, 4000, 8000, 15000]
     for (let attempt = 0; ; attempt++) {
       try {
-        const res = await searchByName(query)
-        let best: PlaceCandidate | null = null, bestScore = 0
-        for (const c of res) {
-          let sc = nameSimilarity(l.name, c.name)
-          if (l.city && c.city && nameSimilarity(l.city, c.city) >= 0.8) sc += 0.1
-          if (sc > bestScore) { best = c; bestScore = sc }
-        }
-        l.match = best; l.score = bestScore; l.use = !!best && bestScore >= MATCH_THRESHOLD; l.failed = false
-        return true
+        return await searchByName(query)
       } catch {
-        if (cancelled) return false
+        if (cancelled) return null
         if (!navigator.onLine) { status = 'You appear to be offline. Waiting for a connection…'; while (!navigator.onLine && !cancelled) await sleep(1000); continue }
-        if (attempt >= waits.length) { l.failed = true; return false }
+        if (attempt >= waits.length) return null
         gap = Math.min(3000, gap + 400) // slow down for the rest of the run
         status = `The place search asked us to slow down. Waiting ${waits[attempt] / 1000}s and retrying…`
         await sleep(waits[attempt])
         status = ''
       }
     }
+  }
+
+  /** Search for a place under its full name, then alternative names, until something plausible turns up. */
+  async function lookupOne(l: Lookup): Promise<boolean> {
+    l.all = []; l.failed = false
+    const variants = nameVariants(l.name)
+    for (let i = 0; i < variants.length; i++) {
+      const v = variants[i]
+      const res = await searchWithRetry(`${v} ${l.city} ${l.country}`.replace(/\s+/g, ' ').trim())
+      if (res === null) { if (i === 0) l.failed = true; return !l.failed }
+      const scored = scoreCandidates(v, res)
+      l.all = [...l.all, ...scored.filter((s) => !l.all.some((x) => x.c.osmId && x.c.osmId === s.c.osmId))]
+      if (scored.some(isAcceptable)) break
+      if (i < variants.length - 1) await sleep(gap)
+    }
+    return true
+  }
+
+  /** Decide every match once all lookups are in, using where each city's other places are. */
+  function resolve() {
+    const bestOf = (l: Lookup) => [...l.all].filter(isAcceptable).sort((a, b) => b.sim - a.sim)[0]
+    const anchors = cityAnchors(lookups.map((l) => ({ cityKey: cityKeyOf(l.city, l.country), best: bestOf(l) })))
+    for (const l of lookups) {
+      if (l.failed) { l.match = null; l.use = false; l.note = undefined; continue }
+      const c = choose(l.all, l.city, anchors.get(cityKeyOf(l.city, l.country)))
+      l.match = c.match; l.score = c.score; l.use = c.use; l.note = c.note
+    }
+    lookups.sort((a, b) => Number(a.use) - Number(b.use) || a.name.localeCompare(b.name))
   }
 
   async function runLookups(todo: Lookup[]) {
@@ -77,7 +97,7 @@
       await sleep(gap)
     }
     status = ''
-    lookups.sort((a, b) => Number(a.use) - Number(b.use) || a.name.localeCompare(b.name))
+    resolve()
     stage = 'review'
   }
 
@@ -88,14 +108,14 @@
       const key = geoKey(r.name, r.city)
       const l = uniq.get(key)
       if (l) l.count++
-      else uniq.set(key, { key, name: r.name, city: r.city, country: r.country, match: null, score: 0, use: false, count: 1, done: false })
+      else uniq.set(key, { key, name: r.name, city: r.city, country: r.country, all: [], match: null, score: 0, use: false, count: 1, done: false })
     }
     lookups = [...uniq.values()]
     await runLookups(lookups)
   }
 
   async function retryFailed() {
-    const todo = lookups.filter((l) => l.failed || (!l.done))
+    const todo = lookups.filter((l) => l.failed || !l.done)
     for (const l of todo) { l.failed = false; l.done = false }
     gap = 1500
     await runLookups(todo)
@@ -157,7 +177,7 @@
           <label>
             <input type="checkbox" bind:checked={l.use} disabled={!l.match} />
             <span class="n">{l.name}{l.city ? `, ${l.city}` : ''}{l.count > 1 ? ` ×${l.count}` : ''}</span>
-            <span class="m">{#if l.match}→ {l.match.name}{l.match.city ? `, ${l.match.city}` : ''}{:else if l.failed}lookup failed{:else}no match{/if}</span>
+            <span class="m">{#if l.match}→ {l.match.name}{l.match.city ? `, ${l.match.city}` : ''}{#if l.note} <em>({l.note})</em>{/if}{:else if l.failed}lookup failed{:else}no match{/if}</span>
           </label>
         </li>
       {/each}

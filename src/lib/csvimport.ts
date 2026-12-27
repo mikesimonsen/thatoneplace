@@ -157,18 +157,29 @@ export function parseVisitsCsv(text: string): ParsedCsv {
 
 const norm = (s: string) => s.toLowerCase().replace(/['’`]/g, '').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').trim()
 
-/** 0..1 — how well a geocoder result name matches what we asked for. */
+// Words that say what kind of place it is, not which place it is. Sharing only these is not a match.
+const GENERIC = new Set(('the a an and of de la el le los las restaurant restaurante restaurants cafe coffee bar bistro hotel grill kitchen house club pub ' +
+  'bakery shop store tavern lounge cantina taqueria pizzeria ristorante trattoria sushi market co inn at by').split(' '))
+
+const distinctive = (tokens: string[]) => new Set(tokens.filter((t) => !GENERIC.has(t)))
+
+/** 0..1 — how well a geocoder result name matches what we asked for. Generic words ("cafe", "bar") alone never make a match. */
 export function nameSimilarity(a: string, b: string): number {
   const x = norm(a), y = norm(b)
   if (!x || !y) return 0
   if (x === y) return 1
   if (x.includes(y) || y.includes(x)) return 0.85
-  const tx = new Set(x.split(' ')), ty = new Set(y.split(' '))
-  const inter = [...tx].filter((t) => ty.has(t)).length
-  return inter / Math.max(tx.size, ty.size)
+  const tx = x.split(' '), ty = y.split(' ')
+  const dx = distinctive(tx), dy = distinctive(ty)
+  if (dx.size && dy.size) {
+    const inter = [...dx].filter((t) => dy.has(t)).length
+    return inter / Math.max(dx.size, dy.size)
+  }
+  const sx = new Set(tx), sy = new Set(ty)
+  return [...sx].filter((t) => sy.has(t)).length / Math.max(sx.size, sy.size)
 }
 
-export const MATCH_THRESHOLD = 0.6
+export const MATCH_THRESHOLD = 0.7
 
 export const geoKey = (name: string, city: string) => `${norm(name)}|${norm(city)}`
 
