@@ -4,6 +4,7 @@
   import { listBatches, deleteBatch, type BatchInfo } from './batches'
   import { shareApp } from './share'
   import { counterAvailable, getUsageOptIn, setUsageOptIn } from './usage'
+  import { feedbackMode } from './feedback'
   import { clearFsqKey, getFsqKey, setFsqKey, testFsqKey } from './fsq'
   import { buildExport, deliver, exportFilename, getLastExport, importFile, markExported, ImportError } from './backup'
 
@@ -134,9 +135,11 @@
   <p class="meta">Send a friend the link and how to add it to their Home Screen. They get their own private copy; nothing of yours is shared.</p>
   <button class="wide" onclick={doShare}>Share this app…</button>
 
-  <h3>Feedback</h3>
-  <p class="meta">Found a bug or want a feature?</p>
-  <button class="wide" onclick={onfeedback}>Send feedback…</button>
+  {#if feedbackMode() === 'form'}
+    <h3>Feedback</h3>
+    <p class="meta">Found a bug or want a feature?</p>
+    <button class="wide" onclick={onfeedback}>Send feedback…</button>
+  {/if}
 
   {#if showCounter}
     <h3>Usage count</h3>
