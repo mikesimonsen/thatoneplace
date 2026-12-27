@@ -22,7 +22,7 @@
     {/if}
     {#if showCounter}
       <div class="counter">
-        <p>You can share this app with anyone. It has a counter built so I know how many people are using it. Only the count is measured.</p>
+        <p>You can share this app with anyone. It has a counter built so I know how many people are using it. What's measured is a count with basic browser info and country.</p>
         <label><input type="checkbox" bind:checked={share} /> Share app usage counts</label>
       </div>
     {/if}

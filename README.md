@@ -65,5 +65,5 @@ MIT. See `LICENSE`.
 
 Both are off unless you set them, so forks of this app report nothing to anyone.
 
-- **Usage counter:** set the repo variable `COUNTER_URL` (Settings, Secrets and variables, Actions, Variables) to a counter address that counts image hits, for example a GoatCounter `https://YOURCODE.goatcounter.com/count`. Then the welcome screen and ⚙︎ show a "Share app usage counts" checkbox, **off by default**. Only the event name (`checkin` or `manual_add`) is sent. No place, location, date, note or ID.
+- **Usage counter:** set the repo variable `COUNTER_URL` (Settings, Secrets and variables, Actions, Variables) to a counter address that counts image hits, for example a GoatCounter `https://YOURCODE.goatcounter.com/count`. Then the welcome screen and ⚙︎ show a "Share app usage counts" checkbox, **off by default**. The app sends only the event name (`checkin` or `manual_add`): no place, location, date, note or ID. The counter service itself records basic browser info and country from the request, per its settings.
 - **Feedback form:** set `FEEDBACK_URL` to a form service endpoint that accepts a JSON POST (for example a Formspree form). Without it, ⚙︎ → Send feedback opens a pre-filled public GitHub issue instead.

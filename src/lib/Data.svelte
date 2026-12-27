@@ -140,7 +140,7 @@
 
   {#if showCounter}
     <h3>Usage count</h3>
-    <p class="meta">This app has a counter so its maker knows how many people use it. Only the count is measured: a check-in or a manual add, nothing about where, when or who.</p>
+    <p class="meta">This app has a counter so its maker knows how many people use it. What's measured is a count with basic browser info and country: that a check-in or manual add happened, nothing about which place, when or who.</p>
     <label class="chk"><input type="checkbox" bind:checked={shareUsage} onchange={() => setUsageOptIn(shareUsage)} /> Share app usage counts</label>
   {/if}
 
