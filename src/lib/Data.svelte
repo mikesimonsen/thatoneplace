@@ -2,6 +2,7 @@
   import { liveQuery } from 'dexie'
   import { db } from './db'
   import { listBatches, deleteBatch, type BatchInfo } from './batches'
+  import ImportSwarm from './ImportSwarm.svelte'
   import { shareApp } from './share'
   import { counterAvailable, getUsageOptIn, setUsageOptIn } from './usage'
   import { feedbackMode } from './feedback'
@@ -57,7 +58,7 @@
   }
 
   const fmtDay = (iso: string) => new Date(iso.slice(0, 16)).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-  const batchWhen = (id: string) => new Date(id.replace(/^csv-/, '')).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  const batchWhen = (id: string) => new Date(id.replace(/^(csv|swarm)-/, '') + 'Z').toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
   async function removeBatch(b: BatchInfo) {
     if (!confirm(`Delete all ${b.count} check-ins from this import? Check-ins you added yourself are not affected. This cannot be undone.`)) return
@@ -103,6 +104,8 @@
   <h3>Restore</h3>
   <p class="meta">Choose a thatoneplace export (.zip). Check-ins already in the app are skipped, so it's safe to import twice.</p>
   <label class="file">Import a backup<input type="file" accept=".zip,application/zip" disabled={busy} onchange={doImport} /></label>
+
+  <ImportSwarm />
 
   <h3>Import from CSV</h3>
   <p class="meta">Bring in a list of places and dates (for example, from another app). Each import is a batch you can delete later.</p>

@@ -1,6 +1,6 @@
 # thatoneplace — Project Plan
 
-> **Status:** M0 (scaffold), M1 (check-in/list), M2 (map), M3a (export/import, CSV import with batches), search, tags, local-first place search, pin-drop manual add, share-app button, README/LICENSE/welcome are done. **Next:** M3b Swarm/Foursquare importer (needs the real data export), then M5 photo polish, M6 sharing, M7 backup/sync. Details below are the original plan.
+> **Status:** M0 (scaffold), M1 (check-in/list), M2 (map), M3a (export/import, CSV import with batches), search, tags, local-first place search, pin-drop manual add, share-app button, README/LICENSE/welcome are done. M3b Swarm/Foursquare importer is built (first phone import still to be confirmed). **Next:** M5 photo polish, M6 sharing, M7 backup/sync. Details below are the original plan.
 
 A private, personal place-history app. "What was that place we went to in this neighborhood?" — answered from your own data, which you own and can export at any time.
 

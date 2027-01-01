@@ -66,7 +66,7 @@ export async function listBatches(): Promise<BatchInfo[]> {
     if (!b) map.set(v.importBatch, { id: v.importBatch, count: 1, first: v.visitedAt, last: v.visitedAt })
     else { b.count++; if (v.visitedAt < b.first) b.first = v.visitedAt; if (v.visitedAt > b.last) b.last = v.visitedAt }
   })
-  return [...map.values()].sort((a, b) => b.id.localeCompare(a.id))
+  return [...map.values()].sort((a, b) => b.id.replace(/^\D+/, '').localeCompare(a.id.replace(/^\D+/, '')))
 }
 
 /** Delete every visit in a batch (and their photos), plus any place left with no visits. */

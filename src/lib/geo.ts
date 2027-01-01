@@ -25,7 +25,14 @@ const tried = (): Set<string> => { try { return new Set(JSON.parse(localStorage.
  * Fill in missing city / neighborhood / country for places that have coordinates, a few at a time, politely.
  * Existing values are never overwritten. Places already tried (even if empty) are not retried.
  */
-export async function enrichPlaces(max = 25, delayMs = 1100): Promise<number> {
+let enriching: Promise<number> | null = null
+
+export function enrichPlaces(max = 25, delayMs = 1100): Promise<number> {
+  // one run at a time, so the service never gets more than one request per delay
+  return (enriching ??= run(max, delayMs).finally(() => (enriching = null)))
+}
+
+async function run(max: number, delayMs: number): Promise<number> {
   if (!navigator.onLine) return 0
   const seen = tried()
   const todo = (await db.places.toArray()).filter((p) => !(p.lat === 0 && p.lng === 0) && (!p.city || !p.country) && !seen.has(p.id)).slice(0, max)
@@ -37,9 +44,9 @@ export async function enrichPlaces(max = 25, delayMs = 1100): Promise<number> {
         city: p.city ?? a.city, neighborhood: p.neighborhood ?? a.neighborhood, country: p.country ?? a.country,
       })
       seen.add(p.id); done++
+      localStorage.setItem(TRIED_KEY, JSON.stringify([...seen]))
     } catch { break } // offline or rate-limited: stop quietly, try next launch
     await new Promise((r) => setTimeout(r, delayMs))
   }
-  localStorage.setItem(TRIED_KEY, JSON.stringify([...seen]))
   return done
 }

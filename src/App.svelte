@@ -22,7 +22,7 @@
   let showWelcome = $state(localStorage.getItem(WELCOME_KEY) == null)
   function closeWelcome() { localStorage.setItem(WELCOME_KEY, new Date().toISOString()); showWelcome = false }
 
-  $effect(() => { requestPersistence(); enrichPlaces().catch(() => {}) })
+  $effect(() => { requestPersistence(); enrichPlaces(1000).catch(() => {}) })
 
   async function openPlace(placeId: string) {
     const vs = await db.visits.where('placeId').equals(placeId).sortBy('visitedAt')
